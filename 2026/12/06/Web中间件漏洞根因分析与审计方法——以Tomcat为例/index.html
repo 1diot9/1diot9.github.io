@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <meta name="keywords" content="Web, Security, Web安全, Java, Java安全">
+    <meta name="description" content="记录一下我的网安学习">
+    <meta name="author" content="1diot9">
+    
+    <title>
+        
+            Web中间件漏洞根因分析与审计方法——以Tomcat为例 |
+        
+        1diot9&#39;s Blog
+    </title>
+    
+<link rel="stylesheet" href="/css/style.css">
+
+    
+        <link rel="shortcut icon" href="/images/baka.png">
+    
+    
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+    
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+    
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+    
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+    
+    <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"example.com","root":"/","language":"zh-CN","path":"search.json"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#CCCCCC","title":"1diot9's Blog","author":"1diot9","avatar":"/images/baka.png","logo":"/images/baka.png","favicon":"/images/baka.png"},"menu":{"home":"/","archives":"/archives","tags":"/tags","categories":"/categories","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"登上山顶的人沉默不语，半途而废者诉说着旅途的艰辛","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://www.github.com/1diot9","weixin":"img | /images/weixin.jpg","qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":true},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"updated","post_datetime_format":"YYYY-MM-DD HH:mm:ss"},"post":{"author_badge":{"enable":true,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"wordcount":true,"min2read":true},"datetime_format":"YYYY-MM-DD HH:mm:ss","copyright_info":true,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null},"img_align":"center"},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":true,"site_uv":true,"site_pv":true,"page_pv":true}},"local_search":{"enable":true,"preload":true},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"1.6.39"},"waline":{"server_url":null,"reaction":false,"version":"3.3.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs"},"pjax":{"enable":true},"footer":{"since":2025,"word_count":true,"site_deploy":{"enable":true,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":false,"css":[null],"js":[null]},"root":"","source_data":{},"version":"4.2.5"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+    
+        <span class="scroll-progress-bar"></span>
+    
+
+    
+        <span class="pjax-progress-bar"></span>
+        <i class="pjax-progress-icon fas fa-circle-notch fa-spin"></i>
+    
+</div>
+
+
+
+<main class="page-container border-box">
+    <!-- home first screen  -->
+    
+
+    <!-- page content -->
+    <div class="page-main-content border-box">
+        <div class="page-main-content-top">
+            
+<header class="header-wrapper">
+
+    <div class="border-box header-content">
+        <div class="left flex-start border-box">
+            
+                <a class="logo-image border-box" href="/">
+                    <img src="/images/baka.png">
+                </a>
+            
+            <a class="site-name border-box" href="/">
+               1diot9&#39;s Blog
+            </a>
+        </div>
+
+        <div class="right border-box">
+            <div class="pc border-box">
+                <ul class="menu-list border-box">
+                    
+                        
+                        <li class="menu-item flex-start border-box">
+                            <a class="menu-text-color border-box" href="/">
+                                
+                                首页
+                                
+                            </a>
+                            
+                        </li>
+                    
+                        
+                        <li class="menu-item flex-start border-box">
+                            <a class="menu-text-color border-box" href="/archives">
+                                
+                                归档
+                                
+                            </a>
+                            
+                        </li>
+                    
+                        
+                        <li class="menu-item flex-start border-box">
+                            <a class="menu-text-color border-box" href="/tags">
+                                
+                                标签
+                                
+                            </a>
+                            
+                        </li>
+                    
+                        
+                        <li class="menu-item flex-start border-box">
+                            <a class="menu-text-color border-box" href="/categories">
+                                
+                                分类
+                                
+                            </a>
+                            
+                        </li>
+                    
+                        
+                        <li class="menu-item flex-start border-box">
+                            <a class="menu-text-color border-box" href="/about">
+                                
+                                关于
+                                
+                            </a>
+                            
+                        </li>
+                    
+                    
+                        <li class="menu-item search search-popup-trigger">
+                            <i class="menu-text-color fas search fa-search"></i>
+                        </li>
+                    
+                </ul>
+            </div>
+            <div class="mobile border-box flex-start">
+                
+                    <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+                
+                <div class="icon-item menu-bar">
+                    <div class="menu-bar-middle"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="header-drawer">
+        <ul class="drawer-menu-list border-box">
+            
+                
+                <li class="drawer-menu-item border-box not-sub-menu">
+                    <label class="drawer-menu-label border-box">
+                        <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+                            
+                            首页
+                        </a>
+                        
+                    </label>
+                    
+                </li>
+            
+                
+                <li class="drawer-menu-item border-box not-sub-menu">
+                    <label class="drawer-menu-label border-box">
+                        <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+                            
+                            归档
+                        </a>
+                        
+                    </label>
+                    
+                </li>
+            
+                
+                <li class="drawer-menu-item border-box not-sub-menu">
+                    <label class="drawer-menu-label border-box">
+                        <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+                            
+                            标签
+                        </a>
+                        
+                    </label>
+                    
+                </li>
+            
+                
+                <li class="drawer-menu-item border-box not-sub-menu">
+                    <label class="drawer-menu-label border-box">
+                        <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+                            
+                            分类
+                        </a>
+                        
+                    </label>
+                    
+                </li>
+            
+                
+                <li class="drawer-menu-item border-box not-sub-menu">
+                    <label class="drawer-menu-label border-box">
+                        <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+                            
+                            关于
+                        </a>
+                        
+                    </label>
+                    
+                </li>
+            
+        </ul>
+    </div>
+
+    <div class="window-mask"></div>
+
+</header>
+
+
+        </div>
+
+        <div class="page-main-content-middle border-box">
+
+            <div class="main-content border-box">
+                
+
+                    
+<div class="fade-in-down-animation">
+    <div class="post-page-container border-box">
+        <div class="post-content-container border-box">
+            
+
+            <div class="post-content-bottom border-box">
+                
+                    <div class="post-title">
+                        Web中间件漏洞根因分析与审计方法——以Tomcat为例
+                    </div>
+                
+
+                
+                    <div class="post-header border-box">
+                        
+                            <div class="avatar-box border-box">
+                                <img src="/images/baka.png">
+                            </div>
+                        
+                        <div class="info-box">
+                            <div class="author border-box">
+                                <span class="name">1diot9</span>
+                                
+                                    <span class="author-badge">Lv5</span>
+                                
+                            </div>
+                            <div class="meta-info border-box">
+                                
+
+<div class="post-meta-info-container border-box post">
+    <div class="post-meta-info border-box">
+        
+
+        
+            <span class="meta-info-item post-create-date">
+                <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+                <span class="datetime">2026-12-06 14:55:43</span>
+            </span>
+
+            
+                <span class="meta-info-item post-update-date">
+                    <i class="icon fa-solid fa-file-pen"></i>&nbsp;
+                    <span class="datetime" data-updated="Sun Dec 06 2026 14:57:32 GMT+0800">2026-12-06 14:57:32</span>
+                </span>
+            
+        
+
+        
+            <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+                <ul class="post-category-ul">
+                    
+                            <li class="category-item"><a href="/categories/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/">代码审计</a></li>
+                        
+                    
+                </ul>
+            </span>
+        
+
+        
+            <span class="post-tag meta-info-item border-box">
+                <ul class="post-tag-ul">
+                    
+                            <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Java%E5%AE%89%E5%85%A8/">Java安全</a></li>
+                        
+                    
+                            <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/">代码审计</a></li>
+                        
+                    
+                </ul>
+            </span>
+        
+
+        
+        
+            <span class="meta-info-item post-wordcount">
+                <i class="icon fas fa-file-word"></i>&nbsp;<span>16.3k 字</span>
+            </span>
+        
+        
+            <span class="meta-info-item post-min2read">
+                <i class="icon fas fa-clock"></i>&nbsp;<span>64 分钟</span>
+            </span>
+        
+        
+            <span class="meta-info-item post-pv">
+                <i class="icon fas fa-eye"></i>&nbsp;<span id="busuanzi_value_page_pv"></span>
+            </span>
+        
+    </div>
+
+    
+</div>
+
+                            </div>
+                        </div>
+                    </div>
+                
+
+                <div class="post-content keep-markdown-body ">
+                    
+
+                    
+                         <h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>本文的目标是，通过分析和归类tomcat的历史漏洞，总结出漏洞产生的几种根本原因，指导后续对Web中间件的挖掘。</p>
+<p>文章先分析tomcat各种功能中出现的漏洞，最后再进行总结并给出checklist。</p>
+<p>由于涉及的知识面比较广，文章中难免出现错误，也可能考虑不周，漏掉情况。希望各位师傅多多包涵，也欢迎指出错误。</p>
+<p>文章涉及到的代码：<a class="link"   target="_blank" rel="noopener" href="https://github.com/1diot9/MyJavaSecStudy/tree/main/Apache/Tomcat" >https://github.com/1diot9/MyJavaSecStudy/tree/main/Apache/Tomcat<i class="fas fa-external-link-alt"></i></a></p>
+<h1 id="1-环境搭建"><a href="#1-环境搭建" class="headerlink" title="1 环境搭建"></a>1 环境搭建</h1><p>靶场为每个案例准备了漏洞版本和修复版本，方便对照请求结果和调试源码。各案例的版本、端口、触发条件和验证状态可以在cases&#x2F;<CVE>&#x2F;case.json中查看。</p>
+<h2 id="1-1-准备依赖与源码"><a href="#1-1-准备依赖与源码" class="headerlink" title="1.1 准备依赖与源码"></a>1.1 准备依赖与源码</h2><p>环境使用Windows、Python 3.12、Docker Desktop和Docker Compose。先启动Docker Desktop，确保宿主机能访问Apache归档站点，Docker能拉取基础镜像。</p>
+<p>项目不包含Tomcat二进制包和源码包。启动环境时，脚本会调用scripts&#x2F;prepare.py，从Apache归档站点下载对应版本的二进制包和源码包，使用官方SHA-512校验后，将源码解压到sources&#x2F;apache-tomcat-&lt;版本&gt;-src&#x2F;。</p>
+<p>也可以单独下载，比如下载CVE-2023-45648的漏洞版本和修复版本：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">python .\scripts\prepare.py CVE<span class="literal">-2023-45648</span> vulnerable</span><br><span class="line">python .\scripts\prepare.py CVE<span class="literal">-2023-45648</span> fixed</span><br></pre></td></tr></table></figure>
+
+<p>下载的压缩包保存在artifacts&#x2F;。如果已有同名源码目录，但校验标记不匹配，脚本会停止，需要先检查该目录。</p>
+<p>构建镜像需要artifacts&#x2F;目录下的两个JSTL包：</p>
+<figure class="highlight latex"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">taglibs-standard-spec-1.2.5-migrated-0.0.1.jar</span><br><span class="line">taglibs-standard-impl-1.2.5-migrated-0.0.1.jar</span><br></pre></td></tr></table></figure>
+
+<p>这两个包由项目提供，不由prepare.py下载。由于所有案例共用一个Dockerfile，构建任意案例时都需要它们。</p>
+<h2 id="1-2-启动和验证"><a href="#1-2-启动和验证" class="headerlink" title="1.2 启动和验证"></a>1.2 启动和验证</h2><p>以CVE-2023-45648为例，分别启动漏洞版本10.1.13和修复版本10.1.14：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">.\scripts\start.ps1 CVE<span class="literal">-2023-45648</span> <span class="literal">-Mode</span> vulnerable</span><br><span class="line">.\scripts\start.ps1 CVE<span class="literal">-2023-45648</span> <span class="literal">-Mode</span> fixed</span><br></pre></td></tr></table></figure>
+
+<p>脚本会下载对应版本，构建镜像并启动容器。省略-Mode时默认只启动vulnerable。宿主机直连下载失败后，脚本会通过<a href="http://127.0.0.1:10808重试；也可以通过-Proxy指定下载代理，Docker的代理设置不受影响。">http://127.0.0.1:10808重试；也可以通过-Proxy指定下载代理，Docker的代理设置不受影响。</a></p>
+<p>本例漏洞版本和修复版本的HTTP入口分别是127.0.0.1:24648和127.0.0.1:24649。在另一终端运行正常请求和PoC：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">python .\scripts\CVE<span class="literal">-2023-45648</span>\normal.py</span><br><span class="line">python .\scripts\CVE<span class="literal">-2023-45648</span>\poc.py</span><br></pre></td></tr></table></figure>
+
+<p>查看日志和停止环境：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">.\scripts\logs.ps1 CVE<span class="literal">-2023-45648</span></span><br><span class="line">.\scripts\stop.ps1 CVE<span class="literal">-2023-45648</span></span><br></pre></td></tr></table></figure>
+
+<p>查看日志时按Ctrl+C退出；停止脚本会移除该案例的容器。</p>
+<h2 id="1-3-源码调试"><a href="#1-3-源码调试" class="headerlink" title="1.3 源码调试"></a>1.3 源码调试</h2><p>在IDEA中将运行版本对应的sources&#x2F;apache-tomcat-&lt;版本&gt;-src&#x2F;java标记为源码根目录，创建Remote JVM Debug配置，连接localhost的JDWP端口。CVE-2023-45648的漏洞版本和修复版本调试端口分别为34650、34651，其他案例见case.json。设置断点后，再运行请求脚本触发。</p>
+<p>这里的源码只用于阅读和调试，容器实际运行的是下载的Tomcat二进制包，修改源码不会改变运行代码。</p>
+<p>项目也提供本机启动方式，但目前只为CVE-2024-50379配置了对应漏洞条件，其他案例使用Docker方式。详细配置和脚本用法见项目的README.md。</p>
+<h1 id="2-语义解析与规范化不一致"><a href="#2-语义解析与规范化不一致" class="headerlink" title="2 语义解析与规范化不一致"></a>2 语义解析与规范化不一致</h1><h2 id="2-1-HTTP-1-1请求解析"><a href="#2-1-HTTP-1-1请求解析" class="headerlink" title="2.1 HTTP&#x2F;1.1请求解析"></a>2.1 HTTP&#x2F;1.1请求解析</h2><h3 id="2-1-1-CVE-2023-45648：非法trailer解析"><a href="#2-1-1-CVE-2023-45648：非法trailer解析" class="headerlink" title="2.1.1 CVE-2023-45648：非法trailer解析"></a>2.1.1 CVE-2023-45648：非法trailer解析</h3><p>受影响版本如下，版本范围来自Tomcat官方安全公告，包含起止版本。</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.0-M11</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.13</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0-M1～9.0.80</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.0～8.5.93</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里使用10.1.13版本源码进行分析。</p>
+<p>漏洞的官方公告如下：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Tomcat did not correctly parse HTTP trailer headers. A specially crafted<span class="punctuation">,</span> invalid trailer header could cause Tomcat to treat a single request as multiple requests leading to the possibility of request smuggling when behind a reverse proxy.</span><br><span class="line"></span><br><span class="line">Tomcat未能正确解析HTTP尾部头。经过特殊构造的无效尾部头可能导致Tomcat将单个请求视为多个请求，从而在反向代理后面存在请求走私的可能性。</span><br></pre></td></tr></table></figure>
+
+<p>这是一个请求走私漏洞，关键点在于tomcat如何解析请求体末尾的trailer头。要分析这个漏洞，得先知道trailer和Transfer-Encoding: chunked。</p>
+<p>HTTP1.1默认支持持久连接，在一个TCP连接上可以传输多条HTTP请求和响应。但TCP是无边界的字节流协议，而HTTP是有消息边界的应用层协议。所以HTTP1.1需要自己定义如何解析消息边界。<img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795511585674-76d43ef0-b2c6-45c2-9af1-c390a2fa364f.png"  alt="null"></p>
+<p>在HTTP1.1中，消息边界是通过Content-Length或Transfer-Encoding: chunked确定的，即请求走私里经常说的CL和TE。</p>
+<p>Content-Length很好理解，服务器根据Content-Length后的字节数量读取请求头后的内容。比如Content-Length: 9，那么只需要读取请求头后的9个字节，就能确定当前请求结束。</p>
+<p>但这种方式的前提是，你已经知道消息体里有多少个字节。当需要实时生成HTML、流式输出AI对话时，发送方是无法提前知道消息体长度的。这个时候就需要用到Transfer-Encoding: chunked 进行分块传输。</p>
+<p>使用分块传输的包类似：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">HTTP/<span class="number">1.1</span> <span class="number">200</span> OK</span><br><span class="line">Content-Type<span class="punctuation">:</span> text/plain</span><br><span class="line">Transfer-Encoding<span class="punctuation">:</span> chunked</span><br><span class="line"></span><br><span class="line"><span class="number">5</span></span><br><span class="line">Hello</span><br><span class="line"><span class="number">6</span></span><br><span class="line"> World</span><br><span class="line"><span class="number">0</span></span><br></pre></td></tr></table></figure>
+
+<p>接收方会依次解析：</p>
+<table>
+<thead>
+<tr>
+<th>Chunk Size</th>
+<th>Chunk Data</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>5</code></td>
+<td><code>Hello</code></td>
+<td>读取 5 字节</td>
+</tr>
+<tr>
+<td><code>6</code></td>
+<td><code> World</code></td>
+<td>读取 6 字节</td>
+</tr>
+<tr>
+<td><code>0</code></td>
+<td>无</td>
+<td>数据块传输结束</td>
+</tr>
+</tbody></table>
+<p>最后再解码得到实际内容，这里是“Hello World”。</p>
+<p>再设想一个场景，服务器需要向客户端传输一个动态生成的大文件，并且希望同时提供文件的完整性校验值。如果使用普通 HTTP Header，服务器必须在发送文件内容之前就提供校验值。但此时文件可能还没有生成完毕，服务器也就无法提前获得最终校验值。因此出现了Trailer头：允许发送方在传输完实际内容之后，再补充一些只有传输结束时才能确定的元数据。</p>
+<p>假设客户端流式上传数据，并在结尾附加自定义的统计信息，对应的请求如下：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795512530265-f3e24cf3-ceca-4d53-8077-a8f22dff3b9f.png"  alt="null"></p>
+<p>需要注意的是，请求头里的Trailer只表示末尾可以出现此Trailer头，但即使不写Trailer头，末尾的Trailer Section还是会被正常解析。当然Trailer Section也不是什么都可以放，比如不能放Host、Content-Type等，否则会影响到整个消息的解析。</p>
+<p>现在开始分析漏洞。先直接看PoC：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/lab/trailer.jsp?marker=outer</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:24648</span><br><span class="line"><span class="attribute">Connection</span><span class="punctuation">: </span>keep-alive</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/x-www-form-urlencoded</span><br><span class="line"><span class="attribute">Transfer-Encoding</span><span class="punctuation">: </span>chunked</span><br><span class="line"></span><br><span class="line"><span class="language-routeros">3</span></span><br><span class="line"><span class="language-routeros"><span class="attribute">a</span>=0</span></span><br><span class="line"><span class="language-routeros">4</span></span><br><span class="line"><span class="language-routeros">&amp;<span class="attribute">b</span>=1</span></span><br><span class="line"><span class="language-routeros">0</span></span><br><span class="line"><span class="language-routeros">x@trailer</span></span><br><span class="line"><span class="language-routeros"></span></span><br><span class="line"><span class="language-routeros">POST /lab/trailer.jsp?<span class="attribute">marker</span>=decoy HTTP/1.1</span></span><br><span class="line"><span class="language-routeros">Host: 127.0.0.1:24648</span></span><br><span class="line"><span class="language-routeros">Connection: keep-alive</span></span><br><span class="line"><span class="language-routeros">Content-Type: application/x-www-form-urlencoded</span></span><br><span class="line"><span class="language-routeros">Content-Length: 88</span></span><br><span class="line"><span class="language-routeros"></span></span><br><span class="line"><span class="language-routeros"><span class="built_in">GET</span> /lab/trailer.jsp?<span class="attribute">marker</span>=split HTTP/1.1</span></span><br><span class="line"><span class="language-routeros">Host: 127.0.0.1:24648</span></span><br><span class="line"><span class="language-routeros">Connection: close</span></span><br></pre></td></tr></table></figure>
+
+<p>上面会被tomcat解析为两个请求，一个请求是POST开始，直到Content-Length: 88结束，另一个是底下的GET请求。原因在于，tomcat解析trailer部分时，没有对每个字节做规范化校验，导致\r\n也能被当作trailer头，所以PoC里x@trailer后的部分全部被当作trailer解析了，直到Content-Length: 88后遇到两个&#x2F;r&#x2F;n。而由于Connection: keep-alive，tomcat继续处理下一个请求，这里就是底下的GET请求。</p>
+<p>再深入根因，会发现这是因为对Header的解析不同导致的。对正常的请求头解析，不允许非法字符出现，但对Trailer头解析，却没有做字符校验，即语义解析与规范化不一致。现在通过调试看一看。</p>
+<p>所有请求都会走到org.apache.coyote.http11.Http11Processor#service。</p>
+<p>在解析请求行时，使用的是org.apache.coyote.http11.Http11InputBuffer#parseRequestLine：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795513594233-fe96400c-c0ce-4f73-a540-1dc99bd0e171.png"  alt="null"></p>
+<p>从注释看到，后面也会解析请求头。</p>
+<p>在这个if中调用org.apache.coyote.http11.Http11InputBuffer#parseHeaders解析请求头：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795514390708-8c1d1d57-137f-482c-8f39-fafc874a7341.png"  alt="null"></p>
+<p>跟到org.apache.coyote.http11.Http11InputBuffer#parseHeader，里面在获取请求头时，会做isToken判断，若是非法字符，则直接跳过这一行：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795515434651-154c0d16-3830-47bc-991f-71bf6178c825.png"  alt="null"></p>
+<p>执行表达式看到，\r\n被判定为非法字符：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795515557336-5ff2df78-2191-40be-8865-c1e6afc2daec.png"  alt="null"><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795515588184-2afbc9c4-803a-4c0e-8d43-ddd364a85f8a.png"  alt="null"></p>
+<p>所以请求头里不能出现\r\n</p>
+<p>回到service，还会调用org.apache.coyote.http11.Http11Processor#prepareRequest，其中的prepareInputFilters会根据请求头确定后续使用的InputFilter：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795514241842-e8b3b278-b0c4-49ce-9bf1-52b461e78130.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795514248537-a2bc484c-b3c9-4f17-9252-cebdc8983c54.png"  alt="null"></p>
+<p>这里选定的是ChunkedInputFilter，会在Servlet读取请求体时调用，用于解析请求体中的块数据，或者在块数据未被Servlet消费时调用，用于闭合本次HTTP请求。这里的闭合只tomcat在请求结束前消费掉未使用的块数据，使这次HTTP请求结束，为正确解析下一个HTTP包准备。</p>
+<p>直接在org.apache.coyote.http11.filters.ChunkedInputFilter#parseHeader断点，这里会解析trailer头：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795527418997-f1d334ed-fddb-4361-9631-84a6756dc585.png"  alt="null"></p>
+<p>可以看到，这里直接把trailer头的字符append了，并没有做任何校验，和前面请求体的解析出现了不一致。这里的代码可以简化为：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">boolean</span> <span class="variable">colon</span> <span class="operator">=</span> <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">while</span> (!colon) &#123;</span><br><span class="line">    chr = readChunk.get(readChunk.position());</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (chr == Constants.COLON) &#123;</span><br><span class="line">        colon = <span class="literal">true</span>;</span><br><span class="line">    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">        trailingHeaders.append(chr);</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    readChunk.position(readChunk.position() + <span class="number">1</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这段代码只检查有没有出现冒号，没有在字段名解析阶段正确拒绝 CR、LF 和其他非法字符，因此会一直往后读取，直到冒号。所以对tomcat来说，读到的第一个trailer头是：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">x@trailer\r\n\r\n</span><br><span class="line">POST /lab/trailer.jsp?marker=decoy HTTP/1.1\r\n</span><br><span class="line">Host</span><br></pre></td></tr></table></figure>
+
+<p>当前端代理以特定方式解析请求时，就会发生请求走私，如下图：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795528769926-fee3340a-1606-4df3-a488-ffedfab14838.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795528781678-c5bbcf2f-1abb-4e56-a0a7-74a8169314e3.png"  alt="null"></p>
+<p>官方修复使用了统一的HttpParser进行了校验，正是在请求头中使用的那个方法，这样一来，两种Header的规范化就一致了：</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/8ecff306507be8e4fd3adee1ae5de1ea6661a8f4" >https://github.com/apache/tomcat/commit/8ecff306507be8e4fd3adee1ae5de1ea6661a8f4<i class="fas fa-external-link-alt"></i></a></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795527578499-95cbab6f-d1c9-40d8-a618-955cc56325cb.png"  alt="null"></p>
+<h3 id="2-1-2-CVE-2023-46589：超限trailer异常处理与修复"><a href="#2-1-2-CVE-2023-46589：超限trailer异常处理与修复" class="headerlink" title="2.1.2 CVE-2023-46589：超限trailer异常处理与修复"></a>2.1.2 CVE-2023-46589：超限trailer异常处理与修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.0-M10</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.15</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0-M1～9.0.82</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.0～8.5.95</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.15演示。</p>
+<p>这里的漏洞成因对我个人来说比较新颖，可以概括成：底层协议解析抛出的报错，依赖Servlet传递，而Servlet由开发者编写，无法保证正确处理报错，可能导致tomcat识别不到请求错误，进而无法正常闭合请求，使得前一个请求中剩余的字节被当成下一个请求解析，从而与前端代理产生解析差异。</p>
+<p>还是先看poc请求包长什么样：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/lab/trailer.jsp?marker=outer</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:&#123;port&#125;</span><br><span class="line"><span class="attribute">Connection</span><span class="punctuation">: </span>keep-alive</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/x-www-form-urlencoded</span><br><span class="line"><span class="attribute">Transfer-Encoding</span><span class="punctuation">: </span>chunked</span><br><span class="line"></span><br><span class="line"><span class="language-routeros">3</span></span><br><span class="line"><span class="language-routeros"><span class="attribute">a</span>=0</span></span><br><span class="line"><span class="language-routeros">4</span></span><br><span class="line"><span class="language-routeros">&amp;<span class="attribute">b</span>=1</span></span><br><span class="line"><span class="language-routeros">0</span></span><br><span class="line"><span class="language-routeros">testtrailer: AAA…（8179 个 A）</span></span><br><span class="line"><span class="language-routeros">a: <span class="built_in">GET</span> /lab/trailer.jsp?<span class="attribute">marker</span>=split HTTP/1.1</span></span><br><span class="line"><span class="language-routeros">Host: 127.0.0.1:&#123;port&#125;</span></span><br><span class="line"><span class="language-routeros">Connection: close</span></span><br></pre></td></tr></table></figure>
+
+<p>这里很容易理解，从GET开始就被当成第二个包了。看到这个poc，我的疑问有两个：为什么A是8179个，不能是其他数量吗；为什么tomcat会接受a: 作为一个header？</p>
+<p>带着这两个疑问来调试。</p>
+<p>有了第一个漏洞的经验，我们直接在org.apache.coyote.http11.filters.ChunkedInputFilter#parseHeader断点，这个方法就是负责trailer header解析的。当解析完第一个header，遇到空格时，就会进入下面的代码：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795749237977-f16113ce-ee8c-424a-bb1c-cd0b04234b7b.png"  alt="null"></p>
+<p>trailingHeaders.getLimit()的值原本是8192，遇到空格后会-1，然后trailingHeaders.getEnd()获取当前header长度，与newlimit&#x3D;8191进行比较。从这里可以知道，trailer header是有默认最大长度的，超过后会报错。</p>
+<p>往下看：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795749592169-771ca35f-2b1a-49a6-b59a-a8a2b9befa87.png"  alt="null"></p>
+<p>这里开始解析testtrailer后面的8179个A，遇到行末的\r\n才进入parseCRLF退出。此时trailingHeaders.getEnd()的值为8190：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795749723556-eaa48806-8d9e-4e95-a394-88cd88a75852.png"  alt="null"></p>
+<p>然后会再次进入parseHeader方法，继续解析下一行header，不过之前的长度是会保留的：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795749979293-3fea7557-47b9-4f3c-b42d-41a727fe469b.png"  alt="null"></p>
+<p>当解析完第二行的a，且解析完冒号后面的空格后，此时newLimit&#x3D;8190，而trailingHeaders.getEnd()&#x3D;8191，因此会抛出报错：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795750096746-e7e71959-5b76-43d3-be22-6c4fe3958a87.png"  alt="null"></p>
+<p>报错会被调用栈一层层catch，往上throw，最终throw到开发者实现的servlet。另外，注意这里是给coyoteRequest设置了报错的，虽然这里的设置在后续并没有生效：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795750287085-38de533c-a719-4d10-8912-4a8f7cdc691a.png"  alt="null"></p>
+<p>这里我没有在jsp中继续抛出异常，而是仅做了catch：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795750242392-6d6bb1a3-a64d-4ff2-b98e-e7b8e0259c11.png"  alt="null"></p>
+<p>因此错误传递到这里就结束了。</p>
+<p>来到org.apache.coyote.http11.Http11Processor#service，tomcat会给这个错误的请求做收尾工作，确定这个错误请求的边界，从而复用连接，解析下一个请求：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795751188853-daef3978-ec9f-4d1d-bf15-fcae2b0df0ec.png"  alt="null"></p>
+<p>由于没有向上抛出错误，所以不会进入下面的catch，而是直接在if判断。if判断时response.getStatus()的结果是200，导致tomcat误认为请求没有问题。</p>
+<p>然后进入endRequest开始收尾这个请求，最终走到org.apache.coyote.http11.Http11InputBuffer#endRequest：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795751680141-db4c8777-9fde-46bf-bbed-cd9ddd80438b.png"  alt="null"></p>
+<p>这里决定了下一个请求从字节流的那个位置开始。能看到现在字节流中的前两个字节还是PO，对应第一个请求POST。到org.apache.coyote.http11.Http11InputBuffer#nextRequest时，真正开始准备下一个请求：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795751777507-6e3dec5f-8929-4947-9549-3444b348371d.png"  alt="null"></p>
+<p>compact走完后，缓冲区byteBuffer里的前两个字节直接变成GE，对应的就是a: GET里的GET请求。</p>
+<p>再次进入service解析下一个请求时，request里就能提取出GET里的参数了，证明确实开始把GET当成下一个请求解析：<br><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795752629932-0febe895-56fa-4bc3-aab3-4f11531b29bc.png"  alt="null"></p>
+<p>现在来看看官方从哪里入手修复。</p>
+<p>org.apache.catalina.connector.InputBuffer#realReadBytes，修复位于抛出后的上一个调用栈中：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795753045341-36969292-f0f8-44bd-8398-053da6c89659.png"  alt="null"></p>
+<p>这里给catch增加了代码，直接设置response状态为400，不再依赖servlet自己处理。回到org.apache.coyote.http11.Http11Processor#service时，keepAlive被设置为false，不再使用这条TCP连接：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795753339941-2805892a-449b-4bf3-9c36-e2c0156eb7a2.png"  alt="null"></p>
+<p>keepAlive在org.apache.coyote.http11.Http11Processor#prepareResponse中被设置为false，发生在响应完成，准备关闭输出缓冲区时：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795765010396-dbc9386b-d946-4f40-8901-7571d1086c54.png"  alt="null"></p>
+<p>不过这种修复应该是后续正式推出10.1.16版本时加的。</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/b5776d769bffeade865061bc8ecbeb2b56167b08" >https://github.com/apache/tomcat/commit/b5776d769bffeade865061bc8ecbeb2b56167b08<i class="fas fa-external-link-alt"></i></a></p>
+<p>看官方当时的补丁：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795765321296-88ee87fd-2de8-411b-b37b-75afee30c0f7.png"  alt="null"></p>
+<p>对比10.1.16的代码：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795765347834-9a43af7f-006d-46e8-b9c6-e40407e30da4.png"  alt="null"></p>
+<p>前者的response是org.apache.coyote.Response，后者是org.apache.catalina.connector.Response，一个在coyote层，一个在catalina层。</p>
+<p>所以原补丁是使最后一个条件为true，然后设置错误状态，从而退出while，阻止下一轮解析：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795765440162-ff8afa8c-b5e1-4ae9-b878-a90e421e1553.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795765477020-58a0806a-2328-4f20-a63c-49ef7d1ca81c.png"  alt="null"></p>
+<p>只是后续的更新把关闭连接更加提前了。</p>
+<h3 id="2-1-3-小结"><a href="#2-1-3-小结" class="headerlink" title="2.1.3 小结"></a>2.1.3 小结</h3><p>上面两个漏洞涉及的功能都是tomcat对trailer header的解析，都是和HTTP解析功能相关的。第一个漏洞是没有校验header合法性，第二个漏洞是没有正确传递错误，本质都是没有按照规范处理请求。挖掘这类协议解析功能产生的漏洞，我们可以参照RFC规范中的定义，一条条地去看中间件有没有正确实现。</p>
+<p>比如上面两个漏洞就都能在RFC规范中找到对应条目。</p>
+<p>CVE-2023-45648：</p>
+<ul>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9112.html#section-7.1.2" >RFC 9112 §7.1.2 — Chunked Trailer Section<i class="fas fa-external-link-alt"></i></a>：定义 Trailer 的语法结构，以及应该遵循的语法。</li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9112.html#section-5" >RFC 9112 §5 — Field Syntax<i class="fas fa-external-link-alt"></i></a>：规定 HTTP 字段的基本结构及解析规则。</li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9110.html#section-5.1" >RFC 9110 §5.1 — Field Names<i class="fas fa-external-link-alt"></i></a> 和 <a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2" >§5.6.2 — Tokens<i class="fas fa-external-link-alt"></i></a>：规定字段名称的合法字符范围。</li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9110.html#section-5.5" >RFC 9110 §5.5 — Field Values<i class="fas fa-external-link-alt"></i></a>：规定字段值的合法字符范围，以及遇到非法字符时的处理方式。</li>
+</ul>
+<p>CVE-2023-46589：</p>
+<ul>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9112.html#section-7.1" >RFC 9112 §7.1 — Chunked Transfer Coding<i class="fas fa-external-link-alt"></i></a>：规定 Chunked 消息的完整结构，只有完成 Trailer 及最后的空行解析，才能确认消息结束。</li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3" >RFC 9112 §9.3 — Persistence<i class="fas fa-external-link-alt"></i></a>：规定服务器必须完整读取请求消息体，否则必须在发送响应后关闭连接，避免剩余数据被误认为下一个请求。这一节与该漏洞的根因最为直接相关。</li>
+</ul>
+<h2 id="2-2-DefaultServlet的partial-PUT与临时文件"><a href="#2-2-DefaultServlet的partial-PUT与临时文件" class="headerlink" title="2.2 DefaultServlet的partial PUT与临时文件"></a>2.2 DefaultServlet的partial PUT与临时文件</h2><h3 id="2-2-1-CVE-2025-24813：临时文件命名冲突"><a href="#2-2-1-CVE-2025-24813：临时文件命名冲突" class="headerlink" title="2.2.1 CVE-2025-24813：临时文件命名冲突"></a>2.2.1 CVE-2025-24813：临时文件命名冲突</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.2</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.34</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0.M1～9.0.98</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这里选用10.1.34版本复现。</p>
+<p>tomcat支持通过PUT请求更新静态资源，更新时会先创建临时文件，然后复制原文件到临时文件，接着再临时文件上更新，更新完再复制回原文件。其中临时文件的默认目录和Session持久化文件的存储位置重合，且Session可以通过指定JSESSIONID从持久化文件中反序列化，进而引入了反序列化风险。本次复现演示到写入.session文件。</p>
+<p>漏洞成立需要修改配置文件：</p>
+<table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>默认值</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>readonly</code></td>
+<td><code>true</code></td>
+<td>是否禁止资源写入和删除</td>
+</tr>
+</tbody></table>
+<p>需要改成false：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795787678984-3fe0cf74-2540-41ef-903e-bc41e85b08a8.png"  alt="null"></p>
+<p>同时还需要修改管理Session的类，默认是StandardManager，这里要改成PersistentManager+FileStore：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795787742339-1a06046d-7293-451b-bd52-d4ce93283015.png"  alt="null"></p>
+<p>先看poc：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">PUT</span> <span class="string">/lab/payload.session</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:18084</span><br><span class="line"><span class="attribute">Accept-Encoding</span><span class="punctuation">: </span>identity</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/octet-stream</span><br><span class="line"><span class="attribute">Content-Range</span><span class="punctuation">: </span>bytes 0-22/60</span><br><span class="line"><span class="attribute">Content-Length</span><span class="punctuation">: </span>23</span><br><span class="line"></span><br><span class="line"><span class="language-nix">LAB-<span class="number">2481</span>3-SESSION-BLOB</span></span><br><span class="line"><span class="language-nix">GET <span class="symbol">/lab/session.jsp</span> HTTP<span class="symbol">/1.1</span></span></span><br><span class="line"><span class="language-nix"><span class="params">Host:</span> <span class="number">127.0</span>.<span class="number">0.1</span>:<span class="number">18084</span></span></span><br><span class="line"><span class="language-nix"><span class="params">Accept-Encoding:</span> identity</span></span><br><span class="line"><span class="language-nix"><span class="params">Cookie:</span> JSESSIONID<span class="operator">=</span>.payload</span></span><br></pre></td></tr></table></figure>
+
+
+
+<p>这里补充一下背景知识，<code>DefaultServlet</code> 是Tomcat中负责处理静态资源的默认Servlet，例如 HTML、CSS、JavaScript、图片等文件。  </p>
+<p>除了读取静态资源，它还支持通过 HTTP 请求对资源进行写入和删除。</p>
+<table>
+<thead>
+<tr>
+<th>HTTP 方法</th>
+<th>对应方法</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td><code>doGet()</code></td>
+<td>获取资源</td>
+</tr>
+<tr>
+<td>HEAD</td>
+<td><code>doHead()</code></td>
+<td>获取资源响应头</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>doPost()</code></td>
+<td>默认按照 GET 处理</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>doPut()</code></td>
+<td>创建或修改资源</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>doDelete()</code></td>
+<td>删除资源</td>
+</tr>
+</tbody></table>
+<p>开始动态调试。</p>
+<p>在org.apache.catalina.servlets.DefaultServlet#doPut断点：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795788561905-6d07eca1-fa03-4b82-8460-aaae7481354a.png"  alt="null"></p>
+<p>resource对应原资源位置，这里是”&#x2F;opt&#x2F;tomcat&#x2F;webapps&#x2F;lab&#x2F;payload.session”。</p>
+<p>parseContentRange解析Content-Range请求头，获取要更新的索引范围和文件总字节数。Content-Range: bytes 0-22&#x2F;60 代表更新0-22位的字节，文件总字节数60</p>
+<p>跟进executePartialPut，进入临时文件处理逻辑：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795788879357-260e25fa-2893-42b5-a957-55667e73a398.png"  alt="null"></p>
+<p>第一个红框负责生成临时文件，临时文件的命名方式是path.replace(‘&#x2F;‘, ‘.’)，对应这个请求就是.payload.session</p>
+<p>第二个红框负责将原文件内容写入临时文件（若原文件存在）</p>
+<p>第三个红框负责将更新内容覆盖到指定索引范围。</p>
+<p>问题就出在临时文件的命名方法。将斜杠替换成点可能导致两个静态文件指向同一个临时文件。比如&#x2F;hello.world.html和&#x2F;hello&#x2F;world.html对应的临时文件都是.hello.world.html。这可能导致资源错位，造成敏感文件被错误更新到公开资源中。</p>
+<p>另外，这里的临时文件删除逻辑是：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795790123311-6c449631-bdce-4c2b-bf86-8ba9a40ae307.png"  alt="null"></p>
+<p>只在JVM正常退出时删除，所以临时文件会一直存在，这放宽了利用窗口：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795790153483-2b8806bb-51a3-4b87-a764-17dc47a4bdcd.png"  alt="null"></p>
+<p>.session文件例外，tomcat有过期session清理机制。</p>
+<p>现在再来看.session文件是怎么被反序列化的，在org.apache.catalina.connector.Request#doGetSession 2686行断点：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795790568054-53a986df-729c-40d5-9177-2970ba0e7dab.png"  alt="null"></p>
+<p>能看到要找的就是JSESSIONID中传入的值。</p>
+<p>然后在org.apache.catalina.session.FileStore#load断点：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795791072405-72d116fb-44f6-4225-bf1c-0d66e5ba415e.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795791095486-bdb583c4-d1c7-4866-94d5-68da0f46f282.png"  alt="null"></p>
+<p>最终调用到原生反序列化。</p>
+<p>官方修复从临时文件命名和临时文件生命周期两方面入手。</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/f6c01d6577cf9a1e06792be47e623d36acc3b5dc" >https://github.com/apache/tomcat/commit/f6c01d6577cf9a1e06792be47e623d36acc3b5dc<i class="fas fa-external-link-alt"></i></a></p>
+<p>文件命名改用File.createTempFile，创建随机名称的临时文件：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795791306940-b3163176-f678-446d-8d08-c6eefcd1fe22.png"  alt="null"></p>
+<p>doPut的finally中直接删除临时文件，使请求结合和临时文件删除绑定：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795791391740-ef9d647f-b81d-4b60-a1e4-ea32b7e12b9d.png"  alt="null"></p>
+<h2 id="2-3-RewriteValve的URI重写"><a href="#2-3-RewriteValve的URI重写" class="headerlink" title="2.3 RewriteValve的URI重写"></a>2.3 RewriteValve的URI重写</h2><h3 id="2-3-1-CVE-2025-55752：解码与规范化顺序错误及修复"><a href="#2-3-1-CVE-2025-55752：解码与规范化顺序错误及修复" class="headerlink" title="2.3.1 CVE-2025-55752：解码与规范化顺序错误及修复"></a>2.3.1 CVE-2025-55752：解码与规范化顺序错误及修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.10</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.44</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0.M11～9.0.108</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.44复现。</p>
+<p>poc如下：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/lab/download?path=%2FWEB-INF%2Fweb.xml</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:18086</span><br><span class="line"><span class="attribute">Accept-Encoding</span><span class="punctuation">: </span>identity</span><br></pre></td></tr></table></figure>
+
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795838967752-c22fe136-5d7c-4d97-a999-bcba57b6e692.png"  alt="null"></p>
+<p>tomcat提供URL Rewrite功能，可以根据配置文件规则修改请求URL，可以用于将旧接口映射到新接口，根据请求参数修改请求路径等。</p>
+<p>在WEB-INF&#x2F;rewrite.config中写入规则：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">RewriteCond %&#123;QUERY_STRING&#125; (^|&amp;)path=([^&amp;]+)</span><br><span class="line">RewriteRule ^/download$ /%2 [L]</span><br></pre></td></tr></table></figure>
+
+<p>RewriteCond定义URL重写的前置规则，RewriteRule定义替换规则。</p>
+<p>上面的规则表示，从请求参数中，匹配&amp;path&#x3D;，然后用path值替换URL中的&#x2F;download。%2 表示RewriteCond中匹配到的第三部分，这里就是([^&amp;]+)中的内容，%0表示匹配到的整体。</p>
+<p>URL Rewrite默认关闭，需要修改META-INF&#x2F;context.xml：</p>
+<figure class="highlight xml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">&lt;?xml version=<span class="string">&quot;1.0&quot;</span> encoding=<span class="string">&quot;UTF-8&quot;</span>?&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">Context</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">Valve</span> <span class="attr">className</span>=<span class="string">&quot;org.apache.catalina.valves.rewrite.RewriteValve&quot;</span> /&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">Context</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>漏洞会导致替换后的URL在合法性检查前没有规范化，导致敏感资源泄露。</p>
+<p>上面poc替换后，URL为&#x2F;&#x2F;WEB-INF&#x2F;web.xml，能绕过合法性检查，并在访问资源前规范化为&#x2F;WEB-INF&#x2F;web.xml。</p>
+<p>动态调试的重点是了解tomcat如何进行Rewrite，Rewrite规范化的时机，合法性检查绕过。</p>
+<p>org.apache.catalina.valves.rewrite.RewriteValve#invoke：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795839361086-0bc83bcd-7173-4482-b553-89fa121847a3.png"  alt="null"></p>
+<p>rule.evaluate会根据匹配规则，提取出要替换的部分，这里是path后面的值。</p>
+<p>跟进到org.apache.catalina.valves.rewrite.RewriteRule#evaluate：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795839585155-d0fb538d-f8d3-4f3c-be27-d01665c631e8.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795846732911-52560256-0c6a-4a00-891b-a8c556157df5.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795846745898-4345af75-e14e-4ae8-81fd-1339c66723c3.png"  alt="null"></p>
+<p>这里有好几个evaluate，总的来说，先根据QUERY_STRING，把请求参数取出，然后再将请求参数和(|&amp;)path&#x3D;([&amp;]+)规则进行匹配，匹配成功后，后续就通过matcher取匹配部分。最后返回的rewrite为布尔，只反馈匹配是否成功。</p>
+<p>除了QUERY_STRING，还有好几种规则可写org.apache.catalina.valves.rewrite.ResolverImpl#resolve：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847001598-ebed36dc-ea4e-4522-803d-a74ac8d9eed7.png"  alt="null"></p>
+<p>此外，最后一张图里使用的是pattern.matcher，而不是pattern.find，所以取出的请求参数必须完全匹配规则才行。比如test&#x3D;123&amp;path&#x3D;xxx，这种就会匹配失败。</p>
+<p>回到第一层evaluate，最终在这里进行替换，得到新的URL：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847324992-a464bd73-777b-4e33-94f2-7d2d60afcdca.png"  alt="null"></p>
+<p>回到invoke，接下来会对新URL进行规范化：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847536338-280491bb-f704-412f-956a-8852dc95b215.png"  alt="null"></p>
+<p>这里是先normalize，然后才urldecode，这会导致最后的URL变成&#x2F;&#x2F;WEB-INF&#x2F;web.xml。</p>
+<p>org.apache.catalina.core.StandardContextValve#invoke会检查URL是否为敏感路径：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847670368-4d55f153-a8da-450b-817b-2d1f3d486326.png"  alt="null"></p>
+<p>但最后获取web资源时，会再次规范化，org.apache.catalina.webresources.StandardRoot#validate：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847738544-fdbf8ced-72fb-400e-b0ca-df743577c52c.png"  alt="null"></p>
+<p>因此最终能够获取到web.xml：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847834347-cfa3bb4b-50b6-4a1c-a6c4-5e61bf66949d.png"  alt="null"></p>
+<p>完整调用栈如下：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><span class="line">at org.apache.catalina.webresources.StandardRoot.getResource(StandardRoot.java:212)</span><br><span class="line">at org.apache.catalina.webresources.StandardRoot.getResource(StandardRoot.java:203)</span><br><span class="line">at org.apache.catalina.servlets.DefaultServlet.serveResource(DefaultServlet.java:892)</span><br><span class="line">at org.apache.catalina.servlets.DefaultServlet.doGet(DefaultServlet.java:542)</span><br><span class="line">at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564)</span><br><span class="line">at org.apache.catalina.servlets.DefaultServlet.service(DefaultServlet.java:532)</span><br><span class="line">at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658)</span><br><span class="line">at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195)</span><br><span class="line">at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)</span><br><span class="line">at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)</span><br><span class="line">at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)</span><br><span class="line">at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)</span><br><span class="line">at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)</span><br><span class="line">at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90)</span><br><span class="line">at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)</span><br><span class="line">at org.apache.catalina.valves.rewrite.RewriteValve.invoke(RewriteValve.java:314)</span><br><span class="line">at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116)</span><br><span class="line">at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)</span><br><span class="line">at org.apache.catalina.valves.AbstractAccessLogValve.invoke(AbstractAccessLogValve.java:666)</span><br><span class="line">at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)</span><br><span class="line">at org.apache.catalina.valves.rewrite.RewriteValve.invoke(RewriteValve.java:596)</span><br><span class="line">at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116)</span><br><span class="line">at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)</span><br><span class="line">at org.apache.catalina.valves.AbstractAccessLogValve.invoke(AbstractAccessLogValve.java:666)</span><br><span class="line">at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)</span><br><span class="line">at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344)</span><br><span class="line">at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398)</span><br><span class="line">at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)</span><br><span class="line">at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903)</span><br><span class="line">at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769)</span><br><span class="line">at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)</span><br><span class="line">at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189)</span><br><span class="line">at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658)</span><br><span class="line">at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63)</span><br><span class="line">at java.lang.Thread.run(Thread.java:840)</span><br></pre></td></tr></table></figure>
+
+
+
+<p>这个漏洞也能配合PUT请求往WEB-INF里写文件。不过整体利用条件很高，不仅需要开了配置，还需要知道Rewrite规则。</p>
+<p>官方补丁：<a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/130d36d8492ef9e4eb22952c17c92423cb35fd06" >https://github.com/apache/tomcat/commit/130d36d8492ef9e4eb22952c17c92423cb35fd06<i class="fas fa-external-link-alt"></i></a></p>
+<p>调整了顺序，先解码再规范化：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795847982195-13625fa5-e2a8-4bde-946e-c88c1dc5fe6c.png"  alt="null"></p>
+<h1 id="3-状态隔离、生命周期与竞态"><a href="#3-状态隔离、生命周期与竞态" class="headerlink" title="3 状态隔离、生命周期与竞态"></a>3 状态隔离、生命周期与竞态</h1><h2 id="3-1-请求对象的复用与清理"><a href="#3-1-请求对象的复用与清理" class="headerlink" title="3.1 请求对象的复用与清理"></a>3.1 请求对象的复用与清理</h2><h3 id="3-1-1-CVE-2023-42795：对象清理不完整与修复"><a href="#3-1-1-CVE-2023-42795：对象清理不完整与修复" class="headerlink" title="3.1.1 CVE-2023-42795：对象清理不完整与修复"></a>3.1.1 CVE-2023-42795：对象清理不完整与修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.0-M11</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.13</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0-M1～9.0.80</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.0～8.5.93</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.13进行搭建。</p>
+<p>这个漏洞说实话非常难利用，不过有学习价值，毕竟分析这个漏洞之前，我都不知道这样的问题也算漏洞。</p>
+<p>tomcat为了减少对象创建，节约性能开销，会重复使用Request、Response等对象，并在每一轮请求结束后调用recycle方法清理对象，确保前一个请求的属性不会传递到下一个。但由于recycle方法中没有做好catch，导致某些报错抛出时，会直接提前终止清理流程，导致前一个请求中的部分数据残留在Request中。清理机制如下图：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795852417956-319f6189-32e1-4641-b5f8-e777119d491a.png"  alt="null"></p>
+<p>动态调试关注回收request时，可能在哪一步发生的报错没有被正确捕获。</p>
+<p>来到org.apache.catalina.connector.CoyoteAdapter#service的底部：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795859468735-a66ca68d-4600-4d28-a391-72d3ce51818a.png"  alt="null"></p>
+<p>当建立持久TCP连接时，会进行request和response复用，如果request.recycle()异常退出，则response.recycle();不会执行，跟进：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866111640-a9c69bb8-3194-42d3-8a3f-05cba8b3ef70.png"  alt="null"></p>
+<p>第一个可能抛出报错的地方就是inputBuffer.recycle()：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866262682-e1b1704d-ed94-4c60-a1ee-4fde3a24d504.png"  alt="null"></p>
+<p>conv是org.apache.tomcat.util.buf.B2CConverter，conv.recycle()原本没做catch，官方补丁给加上了：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866319129-7d9c2e57-6aff-4115-9641-6f1ce1bd4efa.png"  alt="null"></p>
+<p>第二个可能抛出报错的地方是part.delete()，最终调用到org.apache.tomcat.util.http.fileupload.disk.DiskFileItem#delete：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866436587-3c3ec1ce-aa25-4416-9f3e-c217cc82c74f.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866643544-d9eab79d-618f-48e7-8ea4-41c1323f270c.png"  alt="null"></p>
+<p>这里用于删除大multipart请求存储在磁盘上的临时文件，需要满足四个if才会报错。可能失败的有以下情况，取决于操作系统的文件系统如何处理：</p>
+<table>
+<thead>
+<tr>
+<th>情况</th>
+<th>Windows</th>
+<th>Linux</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>文件被其他进程打开且不允许删除</td>
+<td>可能失败</td>
+<td>通常可以删除</td>
+</tr>
+<tr>
+<td>应用程序打开文件流后未关闭</td>
+<td>可能失败</td>
+<td>通常可以删除</td>
+</tr>
+<tr>
+<td>缺少删除所需的权限</td>
+<td>失败</td>
+<td>失败</td>
+</tr>
+<tr>
+<td>文件系统变为只读</td>
+<td>失败</td>
+<td>失败</td>
+</tr>
+<tr>
+<td>文件系统发生 I&#x2F;O 故障</td>
+<td>可能失败</td>
+<td>可能失败</td>
+</tr>
+<tr>
+<td>文件在 <code>exists()</code> 和 <code>delete()</code> 之间被其他线程删除</td>
+<td>失败</td>
+<td>失败</td>
+</tr>
+</tbody></table>
+<p>抛出的UncheckedIOException属于RuntimeException，而catch只能捕获IOException，所以报错会向上级传递，导致回收流程终止：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866803317-81f11a66-e39e-4468-ba69-fb54118f34ac.png"  alt="null"></p>
+<p>对此，官方把catch直接修改成了Throwable：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795866847913-ec6b9b7a-1b7c-46cb-b967-f6b37a3b567e.png"  alt="null"></p>
+<p>从官方补丁看，session回收过程也没有捕获报错：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795867973501-8096184d-92d2-4f17-b8bd-1fbfcb726e23.png"  alt="null"></p>
+<p>官方补丁：<a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/9375d67106f8df9eb9d7b360b2bef052fe67d3d4" >https://github.com/apache/tomcat/commit/9375d67106f8df9eb9d7b360b2bef052fe67d3d4<i class="fas fa-external-link-alt"></i></a></p>
+<p>从官方补丁来看，对象回收过程中存在多个可能抛出异常的位置。因此，审计这类功能时不能只关注清理逻辑本身，还需要分析其中每个方法异常退出后，是否会影响后续的清理操作。  </p>
+<h2 id="3-2-JSP标签实例的池化与状态重置"><a href="#3-2-JSP标签实例的池化与状态重置" class="headerlink" title="3.2 JSP标签实例的池化与状态重置"></a>3.2 JSP标签实例的池化与状态重置</h2><h3 id="3-2-1-CVE-2024-52318：JSP标签复用导致XSS及修复"><a href="#3-2-1-CVE-2024-52318：JSP标签复用导致XSS及修复" class="headerlink" title="3.2.1 CVE-2024-52318：JSP标签复用导致XSS及修复"></a>3.2.1 CVE-2024-52318：JSP标签复用导致XSS及修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.31</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.96</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这个漏洞实战价值也不大，主要学习这类漏洞模式。这里使用10.1.31复现。</p>
+<p>漏洞出现在JSP页面的JSTL标签复用功能中。每个JSTL标签对应一个Tag接口对象，标签执行完毕后，可以调用reuse放回标签池中进行复用，也可以调用releaseTag释放对象。对象释放后会清空属性，包括escapeXml等安全开关属性，但对象不会销毁。相似的JSTL标签会对应到同一个池，可能会复用池中的对象。</p>
+<p>比如echo:&lt;c:out value&#x3D;”${param.safe}”&#x2F;&gt; 标签被反复访问时，可能会复用同一个对象。c:out默认开启转义，所以第一次访问时，没有XSS风险。但第二次访问时，可能还会复用同一个对象，这时的对象经过了release，其中的属性已经重置了，escapeXml属性为false，就产生了XSS风险。</p>
+<p>标签对象生命周期图示：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795872021536-1ce43528-3b26-448a-a26e-314bdbd2930d.png"  alt="null"></p>
+<p>JSP的解析涉及以下类，JSP最终会被解析成Java代码：</p>
+<table>
+<thead>
+<tr>
+<th>类</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>JspServlet</code></td>
+<td>JSP 请求的入口</td>
+</tr>
+<tr>
+<td><code>JspServletWrapper</code></td>
+<td>管理 JSP 的编译、加载与执行</td>
+</tr>
+<tr>
+<td><code>Compiler</code></td>
+<td>控制 JSP 编译流程</td>
+</tr>
+<tr>
+<td><code>Parser</code></td>
+<td>解析 JSP 文件</td>
+</tr>
+<tr>
+<td><code>Generator</code></td>
+<td>根据解析结果生成 Java 源码</td>
+</tr>
+<tr>
+<td><code>TagHandlerPool</code></td>
+<td>管理可复用的标签对象</td>
+</tr>
+<tr>
+<td><code>JspRuntimeLibrary</code></td>
+<td>提供 JSP 运行时辅助方法</td>
+</tr>
+</tbody></table>
+<p>标签池功能默认是开启的：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795874043012-f03e05b0-718c-49a2-ad76-c126b8ec9ca8.png"  alt="null"></p>
+<p>这个漏洞主要看org.apache.jasper.compiler.Generator.GenerateVisitor#generateCustomEnd和TagHandlerPool。</p>
+<p>先看复现，JSP文件两个：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873160059-235e0f32-faa7-4ba8-96c4-488be24d595b.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873171706-81972155-e67b-4536-ad12-5cccb2505cee.png"  alt="null"></p>
+<p>请求single，被转义：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873195944-e498d63c-b3a8-4742-a1ea-febf0f36f148.png"  alt="null"></p>
+<p>请求dual，两个参数都没被转义：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873271477-4cb72fc8-6a39-41fd-a7a4-25728f59e19e.png"  alt="null"></p>
+<p>看到org.apache.jasper.compiler.Generator.GenerateVisitor#generateCustomEnd的末尾：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873680072-50821a36-0660-4bf6-9e6a-6f1470eb6ee3.png"  alt="null"></p>
+<p>这里是往JSP解析后的Java代码里写入，拼接后的伪代码如下：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">tagPool.reuse(tagHandler);</span><br><span class="line">JspRuntimeLibrary.releaseTag(tagHandler, instanceManager);</span><br></pre></td></tr></table></figure>
+
+<p>真实的长这样：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795873844641-cfcf37fb-7321-4312-8327-e7af36149ce5.png"  alt="null"></p>
+<p>开启标签池后，会在每个JSP后加上先reuse，再releaseTag的操作，导致复用后释放。</p>
+<p>可以看到，释放过后的escapeXml&#x3D;false，org.apache.jasper.runtime.JspRuntimeLibrary#releaseTag：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795874494465-5cbecf39-60bb-41b0-bf5e-63897dadbed9.png"  alt="null"></p>
+<p>JSTL的相关Tag库在源码中有：apache-tomcat-10.1.31-src\webapps\examples\WEB-INF\lib\taglibs-standard-impl-1.2.5-migrated-0.0.1.jar</p>
+<p>官方的修复也很简单，加了一个else，这样要么reuse复用资源，要么release释放资源，不再出现复用和释放的叠加态：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795871322385-a42f08e0-cd0b-476a-a5f9-aa6cec2dd7a5.png"  alt="null"></p>
+<p>补丁：<a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/be8e32143a3159e78fe5463d09bb8e1b33bf2b1f" >https://github.com/apache/tomcat/commit/be8e32143a3159e78fe5463d09bb8e1b33bf2b1f<i class="fas fa-external-link-alt"></i></a></p>
+<h2 id="3-3-文件资源访问、并发控制与路径缓存"><a href="#3-3-文件资源访问、并发控制与路径缓存" class="headerlink" title="3.3 文件资源访问、并发控制与路径缓存"></a>3.3 文件资源访问、并发控制与路径缓存</h2><h3 id="3-3-1-CVE-2024-50379-CVE-2024-56337：文件检查与使用竞态及修复"><a href="#3-3-1-CVE-2024-50379-CVE-2024-56337：文件检查与使用竞态及修复" class="headerlink" title="3.3.1 CVE-2024-50379&amp;CVE-2024-56337：文件检查与使用竞态及修复"></a>3.3.1 CVE-2024-50379&amp;CVE-2024-56337：文件检查与使用竞态及修复</h3><p>两个CVE的受影响版本如下。CVE-2024-56337涉及CVE-2024-50379修复不完整，具体缓解措施还与JDK版本和文件系统有关。</p>
+<table>
+<thead>
+<tr>
+<th>CVE</th>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CVE-2024-50379</td>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.1</td>
+</tr>
+<tr>
+<td>CVE-2024-50379</td>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.33</td>
+</tr>
+<tr>
+<td>CVE-2024-50379</td>
+<td>9.0</td>
+<td>9.0.0.M1～9.0.97</td>
+</tr>
+<tr>
+<td>CVE-2024-56337</td>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.1</td>
+</tr>
+<tr>
+<td>CVE-2024-56337</td>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.33</td>
+</tr>
+<tr>
+<td>CVE-2024-56337</td>
+<td>9.0</td>
+<td>9.0.0.M1～9.0.97</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.33复现。</p>
+<p>第一次访问某个jsp时需要从文件系统读取jsp，会进入org.apache.jasper.servlet.JspServlet#serviceJspFile中的资源获取if：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795925333988-948b41ea-d3d2-4431-b94b-782fd0b87e79.png"  alt="null"></p>
+<p>rctxt中缓存了访问过的jsp：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795945746353-88167df8-0963-46fc-bf49-b857edb2522f.png"  alt="null"></p>
+<p>一直跟进getResource，直到org.apache.catalina.webresources.StandardRoot#getResource(java.lang.String, boolean, boolean)：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795945803328-fdcc7847-9d1f-4c0c-bdaa-a0bdbf86ab41.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795945822283-1c2c8974-d817-4023-96f4-fabfa77367ef.png"  alt="null"></p>
+<p>继续跟进到org.apache.catalina.webresources.Cache#getResource：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795946036816-a8f9da25-fd3f-4ff7-a1ef-e3f17aa82591.png"  alt="null"></p>
+<p>这里会缓存path和资源对象的映射关系，新path在resourceCache.putIfAbsent(path, newCacheEntry);时被缓存。第一次的cacheEntry是null，会进入下面的if，这里重点是validateResource，持续跟进：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795946179138-1f8a34db-cc23-47ad-b200-469c298a17ad.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795946194098-598f58e2-9deb-46e6-b6d5-897582fddf6c.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795946209947-0c92dc73-099a-47af-8739-8fddd88b1296.png"  alt="null"></p>
+<p>多轮跟进后来到org.apache.catalina.webresources.DirResourceSet#getResource：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795952605107-a0b1c3d6-001e-4845-8e97-91908f94d07b.png"  alt="null"></p>
+<p>这个读写锁其实失效了，后面再分析为什么，先看下面这个file方法：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795952713283-5a0dfd76-1b7e-48a6-b7c5-beded9ce3aeb.png"  alt="null"></p>
+<p>这里有两个关键方法，一个是获取canon路径，一个是获取abs路径，两个分开来看，先看getCanonicalPath：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795952929821-dfa36672-d530-432c-9924-0ce909e72f01.png"  alt="null"></p>
+<p>useCanonCaches表示是否启用canon缓存，在&lt;&#x3D;JDK11时默认开启，&gt;&#x3D;JDK12时默认关闭。若关闭的话，每次获取canon路径都会调用canonicalize0重新解析一遍。如果开启了canon缓存，则会cache.put(path, res)，把path和res关联起来，在缓存有效期内，即使path对应的文件发生了变化，获取到的res还是缓存里的，这一点很重要。</p>
+<p>canonicalize0(path)会调用native方法与文件系统交互，返回逻辑如下：</p>
+<ul>
+<li>当path对应的路径不存在此文件时，原样返回path</li>
+<li>当path对应的路径存在此文件时，返回文件系统里的路径</li>
+</ul>
+<p>这里就要考虑文件系统是否区分大小写。Windows不区分，所以当path&#x3D;xxx.jsp时，即使磁盘里只有xxx.JSP，canonicalize0也会认为文件存在，返回xxx.JSP。那么在之后的canon缓存有效期内，访问xxx.jsp的话，对应到的实际文件都是xxx.JSP。</p>
+<p>abs路径的话，返回的始终是传入的path，由于我们访问的是.jsp，所以始终返回xxx.jsp。</p>
+<p>继续往下看：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795953620091-a77599ab-3af7-4549-8290-cc67dfdbe3ed.png"  alt="null"></p>
+<p>这里会比较abs和canon是否一致，只有一致时才会返回file。所以我们需要file.getCanonicalPath()返回xxx.jsp。这时候就要利用canon的缓存机制了，我们可以在xxx.JSP不存在时先访问一次xxx.jsp，这样canon就会缓存，使xxx.jsp-&gt;xxx.jsp，下次再访问xxx.jsp时，即使xxx.JSP存在，也会直接返回xxx.jsp。而file是File类型，在windows文件系统里也无视大小写，所以能够对应上xxx.JSP。也就是说，借助canon缓存，既能通过equals校验，也能让file对应到xxx.JSP。</p>
+<p>现在已经知道要怎么RCE了，先发DELETE请求，确保不存在xxx.jsp、xxx.Jsp、xxx.jSp等文件，然后再发GET &#x2F;xxx.jsp，使canon缓存&#x2F;xxx.jsp-&gt;&#x2F;xxx.jsp，接着PUT &#x2F;xxx.JSP 写入shell，最后再次GET &#x2F;xxx.jsp即可。整个流程要在canon缓存失效前做好，大概是30s。</p>
+<p>上面都是建立在canon缓存开启的情况，没开的话，这个漏洞就不能利用了吗？也可以，但是难度会更高一些。</p>
+<p>没开启缓存的话，每次都会调用canonicalize0(path)，那就必须保证调用此方法时，磁盘中不存在xxx.JSP这类文件，这样才能够返回xxx.jsp。但是又得保证equals比较完毕，回到上一层，调用file.exists时，xxx.JSP又得存在。文件即不存在，又得存在，看上去是矛盾的。要是有个方法，能让xxx.JSP在一开始被删除，然后又马上出现就好了。</p>
+<p>PUT在覆盖旧文件时，刚好满足这个条件。</p>
+<p>PUT写文件调用的是org.apache.catalina.webresources.StandardRoot#write：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795954570380-09f62d3e-c6f2-4417-9246-e34098e2d32a.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795954591428-280cedd3-211b-435f-ae4a-521f0a4c0ae3.png"  alt="null"></p>
+<p>最终走到org.apache.catalina.webresources.DirResourceSet#write：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795954680644-b33cdac3-d221-4ca2-8818-2486a52d623f.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795954719783-d42b6c32-0bb6-4c96-a771-c727a97d5ed7.png"  alt="null"></p>
+<p>跟进这个copy会发现，这里刚好会先删除旧文件，然后再写入新文件。对我们来说，这就能实现先删除xxx.JSP，随后又立刻写入xxx.JSP。</p>
+<p>只不过这整个时间窗口特别短，再加上file方法不止会调用一次，打断点的话就能发现，在org.apache.jasper.JspCompilationContext#getLastModified(java.lang.String, org.apache.tomcat.Jar)等方法中，会再次调用到org.apache.catalina.webresources.StandardRoot#getResource(java.lang.String, boolean, boolean)，然后调用到file方法。所以整个过程中必须在每一处都通过才能利用，成功率显然会很低。</p>
+<p>官方的补丁有两个：</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/8554f6b1722b33a2ce8b0a3fad37825f3a75f2d2" >https://github.com/apache/tomcat/commit/8554f6b1722b33a2ce8b0a3fad37825f3a75f2d2<i class="fas fa-external-link-alt"></i></a></p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/05ddeeaa54df1e2dc427d0164bedd6b79f78d81f" >https://github.com/apache/tomcat/commit/05ddeeaa54df1e2dc427d0164bedd6b79f78d81f<i class="fas fa-external-link-alt"></i></a></p>
+<p>第一个就是刚刚留着没讲的读写锁：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795955196429-0b3adf9d-da7e-4a8b-8de3-55821524a741.png"  alt="null"></p>
+<p>第二个修补了读写锁方法：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795955225899-e452075b-4db3-4cba-8028-0eb49cb14c78.png"  alt="null"></p>
+<p>从补丁里看到，后续加了resourceLocksByPath.put(key, resourceLock)。因为进入加锁逻辑时，就是依靠resourceLocksByPath.get做判断，所以必须在加锁后put，不然就相当于没加。</p>
+<p>但即使都修复了，若缓存开启的话，还是能利用。回想一下利用过程，DELETE-&gt;GET-&gt;PUT-&gt;GET，这几步都是串行的，在缓存失效前完成就行，不会涉及到并行读写。但如果没开缓存的话，就利用不了。因为进入file方法时，已经对文件加锁，后续检查exist时，锁也还在，且锁只认小写，磁盘上的.jsp、.JSP都会一样被锁，文件状态就不能中途改变了。</p>
+<h1 id="4-资源预算、限制与回收失效"><a href="#4-资源预算、限制与回收失效" class="headerlink" title="4 资源预算、限制与回收失效"></a>4 资源预算、限制与回收失效</h1><h2 id="4-1-请求参数解析与multipart上传"><a href="#4-1-请求参数解析与multipart上传" class="headerlink" title="4.1 请求参数解析与multipart上传"></a>4.1 请求参数解析与multipart上传</h2><p>这一部分都是DoS漏洞，但还挺有意思的，有一些没接触过的原理。</p>
+<h3 id="4-1-1-CVE-2023-24998：上传部件数量缺少限制及修复"><a href="#4-1-1-CVE-2023-24998：上传部件数量缺少限制及修复" class="headerlink" title="4.1.1 CVE-2023-24998：上传部件数量缺少限制及修复"></a>4.1.1 CVE-2023-24998：上传部件数量缺少限制及修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.4</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0-M1～9.0.70</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.0～8.5.84</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里用10.1.4复现。</p>
+<p>漏洞需要Servlet有解析Part的逻辑。这里的示例jsp如下：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">&lt;%@ page contentType=<span class="string">&quot;text/plain; charset=UTF-8&quot;</span> %&gt;&lt;%</span><br><span class="line"><span class="keyword">try</span> &#123;</span><br><span class="line">  out.println(<span class="string">&quot;parts=&quot;</span> + request.getParts().size());</span><br><span class="line">  out.println(<span class="string">&quot;parameters=&quot;</span> + request.getParameterMap().size());</span><br><span class="line">&#125; <span class="keyword">catch</span> (Exception e) &#123;</span><br><span class="line">  response.setStatus(<span class="number">400</span>);</span><br><span class="line">  out.println(e.getClass().getName() + <span class="string">&quot;: &quot;</span> + e.getMessage());</span><br><span class="line">&#125;</span><br><span class="line">%&gt;</span><br></pre></td></tr></table></figure>
+
+<p>正常http包示例如下：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/lab/multipart</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:18096</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>multipart/form-data; boundary=----lab24998normal</span><br><span class="line"><span class="attribute">Accept-Encoding</span><span class="punctuation">: </span>identity</span><br><span class="line"><span class="attribute">Content-Length</span><span class="punctuation">: </span>321</span><br><span class="line"></span><br><span class="line"><span class="language-pgsql"><span class="comment">------lab24998normal</span></span></span><br><span class="line"><span class="language-pgsql">Content-Disposition: form-data; <span class="type">name</span>=&quot;file&quot;; filename=&quot;hello.txt&quot;</span></span><br><span class="line"><span class="language-pgsql">Content-<span class="keyword">Type</span>: <span class="type">text</span>/plain</span></span><br><span class="line"><span class="language-pgsql"></span></span><br><span class="line"><span class="language-pgsql">LAB<span class="number">-24998</span>-NORMAL</span></span><br><span class="line"><span class="language-pgsql"></span></span><br><span class="line"><span class="language-pgsql"><span class="comment">------lab24998normal</span></span></span><br><span class="line"><span class="language-pgsql">Content-Disposition: form-data; <span class="type">name</span>=&quot;marker&quot;</span></span><br><span class="line"><span class="language-pgsql"></span></span><br><span class="line"><span class="language-pgsql"><span class="number">24998</span>-normal</span></span><br><span class="line"><span class="language-pgsql"><span class="comment">------lab24998normal</span></span></span><br><span class="line"><span class="language-pgsql">Content-Disposition: form-data; <span class="type">name</span>=&quot;note&quot;</span></span><br><span class="line"><span class="language-pgsql"></span></span><br><span class="line"><span class="language-pgsql">hello</span></span><br><span class="line"><span class="language-pgsql"><span class="comment">------lab24998normal--</span></span></span><br></pre></td></tr></table></figure>
+
+
+
+<p>在org.apache.catalina.connector.Request#parseParts断点，直接看解析Part的代码：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796022929461-edab0b25-81d3-4776-ae64-3f337b7e726a.png"  alt="null"></p>
+<p>如上图，MaxFileSize限制单个Part内容大小，MaxRequestSize限制整个Multipart请求体大小。</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796023295402-88659e39-b6f7-4910-9106-e2ac967bc677.png"  alt="null"></p>
+<p>两者的校验都依赖org.apache.tomcat.util.http.fileupload.util.LimitedInputStream。</p>
+<p>requestSize的设置调用栈如下：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796024241301-13f2bdca-04a8-43e3-aa0b-50a8ff38d7f7.png"  alt="null"></p>
+<p>fileSize的设置调用栈如下：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796024336901-e314c268-7e4e-4c36-8732-41d6b8b5a787.png"  alt="null"></p>
+<p>进行检查时调用的都是org.apache.tomcat.util.http.fileupload.util.LimitedInputStream#checkLimit。</p>
+<p>这里就能发现，Part数量是没有限制的，我们可以构造有很多Part的包，这样就会创建很多FileItem对象，占用大量内存和解析Part消耗大量CPU资源及时间，导致DoS。</p>
+<p>在org.apache.tomcat.util.http.fileupload.FileUploadBase#parseRequest解析完Part，把Part变成一个个FileItem后，回到parseParts：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796014683527-ff57bfd1-936c-445d-b360-818045a14f41.png"  alt="null"></p>
+<p>对没有fileName，即<strong>普通的表单字段</strong>会进行大小统计，要求所有字段名+字段值&lt;&#x3D;maxPostSize。注意，这里没限制文件表单的请求头。</p>
+<p>官方补丁增加了最大数量限制，限制了一个请求中能创建的FileItem：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1795960893649-8092872c-7a7a-4383-a854-8451f1e2fd51.png"  alt="null"></p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/8a2285f13affa961cc65595aad999db5efae45ce" >https://github.com/apache/tomcat/commit/8a2285f13affa961cc65595aad999db5efae45ce<i class="fas fa-external-link-alt"></i></a></p>
+<h3 id="4-1-2-CVE-2023-28709：数量限制修复遗漏与补充修复"><a href="#4-1-2-CVE-2023-28709：数量限制修复遗漏与补充修复" class="headerlink" title="4.1.2 CVE-2023-28709：数量限制修复遗漏与补充修复"></a>4.1.2 CVE-2023-28709：数量限制修复遗漏与补充修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M2～11.0.0-M4</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.5～10.1.7</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.71～9.0.73</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.85～8.5.87</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这是上面漏洞修复后引入的。这里使用10.1.5复现。</p>
+<p>上面设置了新的fileCountMax，用于限制FileItem最大数量。在设置了maxParameterCount最大请求体参数数量时，fileCountMax的计算方法如下：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796025731709-09d2435c-73ec-4acd-9c48-f66a331723a0.png"  alt="null"></p>
+<p>maxParameterCount - parameters.size()，最大参数数量-已有参数数量。</p>
+<p>org.apache.tomcat.util.http.Parameters#addParameter时会更新参数数量：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796025811389-e44f6b99-8cfe-42f8-b09e-e94e6dc8df20.png"  alt="null"></p>
+<p>注意，这里&gt;比较，也就是说，ParameterCount&#x3D;100，limit&#x3D;100时，能通过检查，此后再进入addParameter时，ParameterCount&#x3D;101。这时maxParameterCount - parameters.size()&#x3D;-1，会导致fileCountMax被设置成-1，而-1代表不限制数量，这样就绕过上面的补丁了。</p>
+<p>补丁调整了自增顺序，防止parameterCount出现大于limit的情况：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796025525919-93f0bbd2-204c-4cb9-9856-a1578025bb79.png"  alt="null"></p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/ba848da71c523d94950d3c53c19ea155189df9dc" >https://github.com/apache/tomcat/commit/ba848da71c523d94950d3c53c19ea155189df9dc<i class="fas fa-external-link-alt"></i></a></p>
+<h3 id="4-1-3-CVE-2025-48988：上传部件资源成本与限制"><a href="#4-1-3-CVE-2025-48988：上传部件资源成本与限制" class="headerlink" title="4.1.3 CVE-2025-48988：上传部件资源成本与限制"></a>4.1.3 CVE-2025-48988：上传部件资源成本与限制</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.7</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.41</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0.M1～9.0.105</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.41进行分析。</p>
+<p>上面分析过，现在的最大Part数量FileCount，由upload.setFileCountMax(maxParameterCount - parameters.size())决定：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796182228436-df22e199-46f0-44c5-877b-cb42da1857f5.png"  alt="null"></p>
+<p>最多能传入1000个Part。这里的问题在于，由POST参数数量parameters.size()，决定Part数量上限FileCountMax。这种做法似乎直接把POST参数的内存开销和Part部分的开销等同了起来，但实际上解析每个Part都会创建并引用大量对象，内存开销远高于POST参数，因此存在DoS风险。</p>
+<p>org.apache.tomcat.util.http.fileupload.FileUploadBase#parseRequest：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796183072583-ab4a4b34-2f2d-49e4-8d05-4ec9408e9cc4.png"  alt="null"></p>
+<p>方法最终返回一个List，每个FileItem包含DiskFileItem对象，FileItemHeadersImpl对象，以及各种Map、List、String对象。</p>
+<p>回到org.apache.catalina.connector.Request#parseParts，每个FileItem对象又被包装进ApplicationPart，对象引用再加一层，进一步加大内存消耗：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796183402185-a656f178-9961-4483-89ff-409ad0b372a1.png"  alt="null"></p>
+<p>因此当Part数量足够大时，内存中会保留接近1000个ApplicationPart对象，消耗大量内存。</p>
+<p>先前设置的<code>maxFileSize</code>、<code>maxPostSize</code>、<code>maxRequestSize</code>等限制都无法解决，因为这里依靠的是创建大量对象，就算你PartHeader很短，PartBody很小，也会创建一个对象。</p>
+<p>PoC复现：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796184284342-c20cd36c-3642-4d3e-8e27-2327b0bffa82.gif"  alt="null"></p>
+<p>官方补丁新增了maxPartCount：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796183641747-72160315-0e26-41c4-bd58-fd55b73f39fc.png"  alt="null"></p>
+<p>现在FileCountMax&#x3D;min(maxParameterCount-parameters.size(), maxPartCount)，单独对Part数量做了限制。</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/cdde8e655bc1c5c60a07efd216251d77c52fd7f6" >https://github.com/apache/tomcat/commit/cdde8e655bc1c5c60a07efd216251d77c52fd7f6<i class="fas fa-external-link-alt"></i></a></p>
+<h3 id="4-1-4-小结"><a href="#4-1-4-小结" class="headerlink" title="4.1.4 小结"></a>4.1.4 小结</h3><p>从单纯没限制Part数量，到Part数量设置方法合理，再到资源消耗差异，中间件解析请求导致DoS的原因多种多样。挖掘的时候，可以先关注能够解析哪些HTTP请求，再检查是否对每个部分做了限制，再分析有没有大量创建对象的逻辑。</p>
+<h1 id="5-认证授权与安全策略执行缺陷"><a href="#5-认证授权与安全策略执行缺陷" class="headerlink" title="5 认证授权与安全策略执行缺陷"></a>5 认证授权与安全策略执行缺陷</h1><h2 id="5-1-声明式安全约束的匹配与执行"><a href="#5-1-声明式安全约束的匹配与执行" class="headerlink" title="5.1 声明式安全约束的匹配与执行"></a>5.1 声明式安全约束的匹配与执行</h2><h3 id="5-1-1-CVE-2026-65182：安全约束选择错误与修复"><a href="#5-1-1-CVE-2026-65182：安全约束选择错误与修复" class="headerlink" title="5.1.1 CVE-2026-65182：安全约束选择错误与修复"></a>5.1.1 CVE-2026-65182：安全约束选择错误与修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.24</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.57</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0.M1～9.0.120</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>。这里选用10.1.57复现。</p>
+<p>tomcat自带鉴权层，在web.xml中配置安全约束即可生效：</p>
+<figure class="highlight xml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">security-constraint</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">display-name</span>&gt;</span>admin-only<span class="tag">&lt;/<span class="name">display-name</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">web-resource-collection</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">web-resource-name</span>&gt;</span>admin-protected<span class="tag">&lt;/<span class="name">web-resource-name</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">url-pattern</span>&gt;</span>/level1/level2/level3/*<span class="tag">&lt;/<span class="name">url-pattern</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">url-pattern</span>&gt;</span>/level1/*<span class="tag">&lt;/<span class="name">url-pattern</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;/<span class="name">web-resource-collection</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">auth-constraint</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">role-name</span>&gt;</span>admin<span class="tag">&lt;/<span class="name">role-name</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;/<span class="name">auth-constraint</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">security-constraint</span>&gt;</span></span><br><span class="line"></span><br><span class="line"><span class="tag">&lt;<span class="name">security-constraint</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">display-name</span>&gt;</span>public<span class="tag">&lt;/<span class="name">display-name</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">web-resource-collection</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">web-resource-name</span>&gt;</span>anonymous allowed<span class="tag">&lt;/<span class="name">web-resource-name</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">url-pattern</span>&gt;</span>/level1/level2/*<span class="tag">&lt;/<span class="name">url-pattern</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;/<span class="name">web-resource-collection</span>&gt;</span></span><br><span class="line">  </span><br><span class="line"><span class="tag">&lt;/<span class="name">security-constraint</span>&gt;</span></span><br><span class="line"><span class="comment">&lt;!-- 角色定义 --&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">security-role</span>&gt;</span></span><br><span class="line">  <span class="tag">&lt;<span class="name">role-name</span>&gt;</span>admin<span class="tag">&lt;/<span class="name">role-name</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">security-role</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>也通过自定义Valve注入安全约束：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">//</span></span><br><span class="line"><span class="comment">// Source code recreated from a .class file by IntelliJ IDEA</span></span><br><span class="line"><span class="comment">// (powered by Fernflower decompiler)</span></span><br><span class="line"><span class="comment">//</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">package</span> lab.security65182;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> jakarta.servlet.ServletException;</span><br><span class="line"><span class="keyword">import</span> java.io.IOException;</span><br><span class="line"><span class="keyword">import</span> org.apache.catalina.Context;</span><br><span class="line"><span class="keyword">import</span> org.apache.catalina.LifecycleException;</span><br><span class="line"><span class="keyword">import</span> org.apache.catalina.connector.Request;</span><br><span class="line"><span class="keyword">import</span> org.apache.catalina.connector.Response;</span><br><span class="line"><span class="keyword">import</span> org.apache.catalina.valves.ValveBase;</span><br><span class="line"><span class="keyword">import</span> org.apache.tomcat.util.descriptor.web.SecurityCollection;</span><br><span class="line"><span class="keyword">import</span> org.apache.tomcat.util.descriptor.web.SecurityConstraint;</span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">LabConstraintsValve</span> <span class="keyword">extends</span> <span class="title class_">ValveBase</span> &#123;</span><br><span class="line">    <span class="keyword">protected</span> <span class="keyword">synchronized</span> <span class="keyword">void</span> <span class="title function_">startInternal</span><span class="params">()</span> <span class="keyword">throws</span> LifecycleException &#123;</span><br><span class="line">        <span class="type">Context</span> <span class="variable">var1</span> <span class="operator">=</span> (Context)<span class="built_in">this</span>.getContainer();</span><br><span class="line">        <span class="keyword">if</span> (var1.findConstraints().length == <span class="number">0</span>) &#123;</span><br><span class="line">            <span class="type">SecurityConstraint</span> <span class="variable">var2</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">SecurityConstraint</span>();</span><br><span class="line">            var2.setAuthConstraint(<span class="literal">true</span>);</span><br><span class="line">            var2.addAuthRole(<span class="string">&quot;admin&quot;</span>);</span><br><span class="line">            <span class="type">SecurityCollection</span> <span class="variable">var3</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">SecurityCollection</span>(<span class="string">&quot;admin-only&quot;</span>, <span class="string">&quot;admin-protected&quot;</span>);</span><br><span class="line">            var3.addPattern(<span class="string">&quot;/level1/level2/level3/*&quot;</span>);</span><br><span class="line">            var3.addPattern(<span class="string">&quot;/level1/*&quot;</span>);</span><br><span class="line">            var2.addCollection(var3);</span><br><span class="line">            var1.addConstraint(var2);</span><br><span class="line">            <span class="type">SecurityConstraint</span> <span class="variable">var4</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">SecurityConstraint</span>();</span><br><span class="line">            <span class="type">SecurityCollection</span> <span class="variable">var5</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">SecurityCollection</span>(<span class="string">&quot;public&quot;</span>, <span class="string">&quot;anonymous allowed&quot;</span>);</span><br><span class="line">            var5.addPattern(<span class="string">&quot;/level1/level2/*&quot;</span>);</span><br><span class="line">            var4.addCollection(var5);</span><br><span class="line">            var1.addConstraint(var4);</span><br><span class="line">        &#125;</span><br><span class="line"></span><br><span class="line">        <span class="built_in">super</span>.startInternal();</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">invoke</span><span class="params">(Request var1, Response var2)</span> <span class="keyword">throws</span> IOException, ServletException &#123;</span><br><span class="line">        <span class="built_in">this</span>.getNext().invoke(var1, var2);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这里选择自定义Valve进行配置，因为漏洞稳定触发需要确定的pattern顺序，但通过xml注册的话，pattern顺序是随机的。</p>
+<p>角色注册在tomcat-users.xml：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796201262684-4d2be848-495d-4786-98b6-fafc6ae85e8a.png"  alt="null"></p>
+<p>靶场中，&#x2F;level1&#x2F;level2&#x2F;level3&#x2F;*和&#x2F;level1&#x2F;*需要admin，&#x2F;level1&#x2F;level2&#x2F;*公开。</p>
+<p>poc：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/lab/level1/level2/level3/who.jsp</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:18102</span><br><span class="line"><span class="attribute">Accept-Encoding</span><span class="punctuation">: </span>identity</span><br></pre></td></tr></table></figure>
+
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796201432534-3a244deb-3b30-4442-a037-7ba42ffc9406.png"  alt="null"></p>
+<p>无需任何鉴权，可直接访问admin才能到达的资源路径。</p>
+<p>动态调试主要看怎么取出安全约束规则并匹配。</p>
+<p>org.apache.catalina.realm.RealmBase#findSecurityConstraints断点：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796201625495-c7a08a9e-1db5-486c-870c-94ed744a1f8f.png"  alt="null"></p>
+<p>这里会遍历每个pattern。</p>
+<p>第一个进去的是&#x2F;level1&#x2F;level2&#x2F;level3&#x2F;*，length修改为23，longest还是-1.</p>
+<p>第二个是&#x2F;level1&#x2F;*，由于longest还是-1，所以length被修改为9.</p>
+<p>这两个属于同一securityCollection，遍历后会进入下面红框里的if，longest修改为9，并把securityCollection添加进result。</p>
+<p>第三个进去的是&#x2F;level1&#x2F;level2&#x2F;*，length&#x3D;16 &gt;&#x3D; longest&#x3D;9，所以又进入到下面的if，并clear原result，添加新securityCollection。</p>
+<p>这样一来，tomcat的最长路径优先原则就会失效，最后匹配到的是public SecurityCollection，导致安全约束失效。</p>
+<p>这个漏洞成立的条件是，受保护资源pattern后有一个public资源pattern，且受保护pattern中的最后一个的长度&lt;public资源pattern的长度。</p>
+<p>官方补丁如下：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796202304207-e646f49a-5cda-4c23-aa47-64d90398886d.png"  alt="null"></p>
+<p>增加pattern.length() &gt;&#x3D; length，确保新pattern的长度大于旧pattern。</p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/b79752d2a8578d94743e2a95c50af297f780c0df" >https://github.com/apache/tomcat/commit/b79752d2a8578d94743e2a95c50af297f780c0df<i class="fas fa-external-link-alt"></i></a></p>
+<h1 id="6-输出编码与敏感数据处理缺陷"><a href="#6-输出编码与敏感数据处理缺陷" class="headerlink" title="6 输出编码与敏感数据处理缺陷"></a>6 输出编码与敏感数据处理缺陷</h1><h2 id="6-1-JSON错误报告"><a href="#6-1-JSON错误报告" class="headerlink" title="6.1 JSON错误报告"></a>6.1 JSON错误报告</h2><h3 id="6-1-1-CVE-2022-45143：错误字段缺少JSON转义与修复"><a href="#6-1-1-CVE-2022-45143：错误字段缺少JSON转义与修复" class="headerlink" title="6.1.1 CVE-2022-45143：错误字段缺少JSON转义与修复"></a>6.1.1 CVE-2022-45143：错误字段缺少JSON转义与修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.1</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.40～9.0.68</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.83</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里用10.1.1复现。</p>
+<p>需要修改server.xml配置：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796214894175-6875ba74-2e60-4456-aff1-871eca8c55b6.png"  alt="null"></p>
+<p>这样会使用JsonErrorReportValve作为报错类，返回Json格式，而不是直接返回HTML格式的报错页面。适用于把tomcat服务当作REST API服务的场景。</p>
+<p>poc：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/lab/error.jsp?message=hello%22test</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>127.0.0.1:18104</span><br><span class="line"><span class="attribute">Accept-Language</span><span class="punctuation">: </span>en</span><br><span class="line"><span class="attribute">Accept-Encoding</span><span class="punctuation">: </span>identity</span><br></pre></td></tr></table></figure>
+
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796214971869-d83bcfcc-e271-4562-b98f-6f36dc782c9b.png"  alt="null"></p>
+<p>拼接进json的字符串没有转义，导致json结构被改变。</p>
+<p>org.apache.catalina.valves.ErrorReportValve#invoke负责在请求出错时输出错误报告，默认使用org.apache.catalina.valves.ErrorReportValve#report输出HTML样式的报错，也就是我们最常见的tomcat错误页面：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796215307118-23f67b9e-6b05-48cc-8ea8-c9155dd5da98.png"  alt="null"></p>
+<p>修改配置后，会使用ErrorReportValve的子类JsonErrorReportValve，将错误消息转化成JSON格式：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796215551333-cce91dbd-180e-4997-bc33-78d0f3eb4963.png"  alt="null"></p>
+<p>然而在拼接json时，直接把具体的message等拼接，导致JSON注入。若用户可控参数直接影响报错JSON，就可能导致响应格式被破坏，具体危害取决于下游应用如何处理。</p>
+<p>官方修复对拼接进行了转义：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796215671888-59cac2e8-e9c0-49b0-906d-55aa33a26be7.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796215682392-b7da4c12-89aa-435c-83c3-d0498b10332f.png"  alt="null"></p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/6a0ac6a438cbbb66b6e9c5223842f53bf0cb50aa" >https://github.com/apache/tomcat/commit/6a0ac6a438cbbb66b6e9c5223842f53bf0cb50aa<i class="fas fa-external-link-alt"></i></a></p>
+<h3 id="6-1-2-小结"><a href="#6-1-2-小结" class="headerlink" title="6.1.2 小结"></a>6.1.2 小结</h3><p>这类输出编码问题适合采用从Sink逆向审计的方式，先寻找JSON字符串拼接、HTML错误页面生成、日志内容生成等生成结构化数据的代码，然后追踪其是否受到HTTP输入影响，以及是否按照目标输出格式进行了正确转义。</p>
+<p>同时，同一个功能的不同实现特别值得关注，比如上面漏洞中ErrorReportValve已经使用了Escape.htmlElementContent进行转义，但其子类JsonErrorReportValve却没有进行对应转义。</p>
+<h1 id="7-加密、信任边界与安全默认假设"><a href="#7-加密、信任边界与安全默认假设" class="headerlink" title="7 加密、信任边界与安全默认假设"></a>7 加密、信任边界与安全默认假设</h1><h2 id="7-1-受信代理信息、RemoteIpFilter-与会话-Cookie"><a href="#7-1-受信代理信息、RemoteIpFilter-与会话-Cookie" class="headerlink" title="7.1 受信代理信息、RemoteIpFilter 与会话 Cookie"></a>7.1 受信代理信息、RemoteIpFilter 与会话 Cookie</h2><h3 id="7-1-1-CVE-2023-28708：代理安全状态未正确传递与修复"><a href="#7-1-1-CVE-2023-28708：代理安全状态未正确传递与修复" class="headerlink" title="7.1.1 CVE-2023-28708：代理安全状态未正确传递与修复"></a>7.1.1 CVE-2023-28708：代理安全状态未正确传递与修复</h3><p>受影响版本：</p>
+<table>
+<thead>
+<tr>
+<th>Tomcat分支</th>
+<th>受影响版本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>11.0</td>
+<td>11.0.0-M1～11.0.0-M2</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>10.1.0-M1～10.1.5</td>
+</tr>
+<tr>
+<td>9.0</td>
+<td>9.0.0-M1～9.0.71</td>
+</tr>
+<tr>
+<td>8.5</td>
+<td>8.5.0～8.5.85</td>
+</tr>
+</tbody></table>
+<p>来源：<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-11.html" >Tomcat 11<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-10.html" >Tomcat 10<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-9.html" >Tomcat 9<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security-8.html" >Tomcat 8<i class="fas fa-external-link-alt"></i></a>。这里选取10.1.5进行测试。这个漏洞在实战中也没什么用，不过漏洞原理是我第一次见，值得学习一下。</p>
+<p>需要修改配置文件：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796218131260-e47c2f56-4c41-4f6e-b2de-d50555104ea4.png"  alt="null"></p>
+<p>这个漏洞的根因可以总结成下图：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796218207619-26dc8aa5-2dca-41b3-9f69-735989e63c9f.png"  alt="null"></p>
+<p>用来标记Cookie是否需要Secure属性的secure字段，存在于两个不同层面的Request对象中。Servlet层级的XForwardedRequest中修改secure&#x3D;true，但容器层org.apache.catalina.connector.Request中的secure&#x3D;false，导致通过响应Set-Cookie时，没有加上Secure。</p>
+<p>在真实环境下，tomcat往往部署在反向代理后，不直接处理HTTPS加解密，而是由nginx这类反向代理处理。此时tomcat不知道客户端原本使用的是HTTPS，所以需要反向代理添加相关请求头，将原生请求的信息传递给Tomcat。场景请求头如下：</p>
+<table>
+<thead>
+<tr>
+<th>请求头</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>X-Forwarded-For</code></td>
+<td>传递客户端原始 IP</td>
+</tr>
+<tr>
+<td><code>X-Forwarded-Proto</code></td>
+<td>传递客户端原始协议</td>
+</tr>
+<tr>
+<td><code>X-Forwarded-Host</code></td>
+<td>传递原始主机名</td>
+</tr>
+<tr>
+<td><code>X-Forwarded-Port</code></td>
+<td>传递原始端口</td>
+</tr>
+</tbody></table>
+<p>本漏洞主要看<code>X-Forwarded-Proto</code>，模拟的场景是Tomcat在HTTPS情况下创建Cookie。</p>
+<p>正常情况下，对应HTTPS，响应头如下：</p>
+<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="attribute">Set-Cookie</span><span class="punctuation">: </span>JSESSIONID=SESSION_ID; Path=/lab; Secure; HttpOnly</span><br></pre></td></tr></table></figure>
+
+<p>但漏洞导致Secure属性缺失，导致Cookie可能随普通HTTP请求发送。</p>
+<p>这里简单分析一下，在org.apache.catalina.filters.RemoteIpFilter#doFilter(jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse, jakarta.servlet.FilterChain)断点：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221111963-5124fc7e-4c6e-43fe-88f5-8617ddc96950.png"  alt="null"></p>
+<p>这里对xRequest，也就是XForwardedRequest设置secure，跟进：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221152046-8496cdc0-079f-4e2e-80a5-a6d36a24b7a7.png"  alt="null"></p>
+<p>this.secure代表这里的secure只是属于XForwardedRequest对象的。</p>
+<p>设置Cookie在org.apache.catalina.connector.Request#doGetSession：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221276264-bf6f7b24-350c-462c-9106-d912c97f3995.png"  alt="null"></p>
+<p>跟进isSecure：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221288893-11e39e47-cb62-46fd-aa5d-315f12893e4d.png"  alt="null"></p>
+<p>这里的secure是属于org.apache.catalina.connector.Request的，为false。</p>
+<p>同一个请求中，有两个对象都设置secure，想代表的是同一个标记——要不要给Cookie加上Secure，但两个对象间的secure却不同步。根本原因是请求包装对象与原始对象之间的安全状态不一致，导致安全上下文在跨层调用过程中丢失。</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796265744183-b44eff14-e0d6-46f1-9599-d844ea2827e3.png"  alt="img"></p>
+<p>官方补丁通过设置全局变量secure的方法，统一了Secure：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221482367-0b0191d3-337f-4a6e-9c7d-d16bec06a269.png"  alt="null"></p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796221501785-3e58edba-455f-4e0f-b3c3-5c82a33c60ac.png"  alt="null"></p>
+<p><a class="link"   target="_blank" rel="noopener" href="https://github.com/apache/tomcat/commit/f509bbf31fc00abe3d9f25ebfabca5e05173da5b" >https://github.com/apache/tomcat/commit/f509bbf31fc00abe3d9f25ebfabca5e05173da5b<i class="fas fa-external-link-alt"></i></a></p>
+<h1 id="8-六类根因的总结归纳"><a href="#8-六类根因的总结归纳" class="headerlink" title="8 六类根因的总结归纳"></a>8 六类根因的总结归纳</h1><p>前面按照六类根因，分析了Tomcat不同功能中出现的历史漏洞。虽然这些漏洞的触发条件、涉及的功能和最终危害各不相同，但从源码实现的角度来看，还是能找到不少共性。下面主要总结每类漏洞的产生原因，以及后续挖掘这类漏洞时可以采用的审计方法。</p>
+<h2 id="8-1-语义解析与规范化不一致"><a href="#8-1-语义解析与规范化不一致" class="headerlink" title="8.1 语义解析与规范化不一致"></a>8.1 语义解析与规范化不一致</h2><p>文章中涉及这类问题的功能有三个：HTTP&#x2F;1.1请求解析、PUT临时文件处理、RewriteValve URI重写。</p>
+<p>这类漏洞的核心在于，同一份数据在不同组件或不同处理阶段具有不同的语义。比如Header和Trailer使用了不同的解析逻辑，资源路径经过字符替换后丢失了原有的区分度，URI在安全检查和实际资源访问时具有不同的表示形式。</p>
+<p>对于协议解析功能，可以采用<strong>规范驱动的审计方法</strong>，参照RFC等协议规范，检查中间件是否正确实现了其中的要求。除了正常的解析逻辑，还要关注规范中对非法输入、边界条件和解析失败的处理规定。</p>
+<p>对于路径、资源标识等数据的处理，则适合采用数据流追踪的方法。从外部输入开始，记录数据经过的每一次解码、规范化、拼接、校验和转换，重点关注安全检查时的数据与最终使用的数据是否具有一致的语义。</p>
+<p>另外，如果同一种数据存在多套解析或转换逻辑，也值得对这些实现进行横向比较。</p>
+<h2 id="8-2-状态隔离、生命周期与竞态"><a href="#8-2-状态隔离、生命周期与竞态" class="headerlink" title="8.2 状态隔离、生命周期与竞态"></a>8.2 状态隔离、生命周期与竞态</h2><p>文章中涉及的功能有Request对象复用、JSP标签池和文件资源访问。</p>
+<p>这几个漏洞都与中间件为了提高性能而引入的机制有关。对象复用减少了对象创建的开销，缓存减少了重复计算和资源访问的开销，并发处理提高了吞吐量。但这些机制也使原本相对简单的处理流程引入了更多的状态和时序关系。</p>
+<p>这类漏洞不太适合单纯通过污点分析来挖掘，因为问题往往不在于某个危险函数接收了用户可控的数据，而在于对象或资源在某个时刻处于了不应该出现的状态。</p>
+<p>审计时，可以先梳理对象的生命周期，明确对象在初始化、使用、清理、复用和销毁等阶段应该满足的条件，再检查正常流程、异常流程和并发流程是否会破坏这些条件。</p>
+<p>尤其值得关注的是异常处理。正常情况下能够正确执行的清理流程，并不意味着发生异常后也能正确执行。类似地，单线程下正确的资源访问逻辑，在多线程和缓存机制的影响下也不一定正确。</p>
+<h2 id="8-3-资源预算、限制与回收失效"><a href="#8-3-资源预算、限制与回收失效" class="headerlink" title="8.3 资源预算、限制与回收失效"></a>8.3 资源预算、限制与回收失效</h2><p>前面分析的三个Multipart解析漏洞很有代表性，分别体现了资源限制的三个层面：</p>
+<ul>
+<li>有没有设置限制。</li>
+<li>设置的限制能否正确执行。</li>
+<li>设置的限制是否合理。</li>
+</ul>
+<p>以前我对中间件DoS漏洞的理解，更多停留在资源没有限制、资源没有释放等方面。但从这几个漏洞可以看到，即使设置了多种限制，也不代表资源消耗一定是可控的。</p>
+<p>比如限制HTTP请求的字节数量，并不能直接限制解析请求时创建的对象数量；限制对象数量，也需要考虑每个对象实际占用的资源。</p>
+<p>所以挖掘这类漏洞时，可以从<strong>外部输入规模与内部资源消耗之间的关系</strong>入手，分析中间件处理一个请求需要创建多少对象、分配多少内存、执行多少次循环、占用多长时间，以及这些资源什么时候会被释放。</p>
+<p>对于已经存在的限制，则需要进一步分析限制的计算方式、检查时机、边界值和并发情况下的累计资源消耗，而不是看到代码中有limit就认为不存在DoS风险。</p>
+<h2 id="8-4-认证授权与安全策略执行缺陷"><a href="#8-4-认证授权与安全策略执行缺陷" class="headerlink" title="8.4 认证授权与安全策略执行缺陷"></a>8.4 认证授权与安全策略执行缺陷</h2><p>前面分析的声明式安全约束漏洞，问题并不出在身份验证本身，而是出在安全策略的选择过程中。</p>
+<p>这说明审计认证授权功能时，不能只关注有没有执行鉴权，还需要关注鉴权之前的逻辑，包括如何确定用户身份、如何确定访问的资源、如何匹配安全策略，以及多个安全策略之间如何确定优先级。</p>
+<p>对于中间件来说，这部分逻辑往往比较复杂，因为需要支持不同的URL匹配方式、HTTP方法、请求分发方式和安全配置。</p>
+<p>审计这类功能时，可以先明确规范或文档规定的鉴权行为，再分析实际代码的控制流。尤其是涉及多个规则匹配、规则合并、优先级比较的地方，可以通过构造不同的规则组合进行Fuzz测试，验证实际执行的安全策略是否符合预期。</p>
+<h2 id="8-5-输出编码与敏感数据处理缺陷"><a href="#8-5-输出编码与敏感数据处理缺陷" class="headerlink" title="8.5 输出编码与敏感数据处理缺陷"></a>8.5 输出编码与敏感数据处理缺陷</h2><p>JSON错误报告中的漏洞属于比较传统的注入类漏洞，适合采用从Sink逆向追踪Source的审计方法。</p>
+<p>可以先寻找中间件中生成HTML、JSON、HTTP响应头、日志等内容的代码，再分析其中有哪些数据受到外部输入影响，以及这些数据是否经过了符合输出上下文的安全处理。</p>
+<p>不过这个漏洞还有一个值得关注的地方：Tomcat原有的HTML错误报告已经做了转义，但实现相同功能的JSON错误报告却没有做对应的处理。</p>
+<p>因此，除了传统的污点分析，还可以采用<strong>同类实现对比</strong>的方法。对于同一个功能，如果存在多个子类、多个协议版本、默认实现和可选实现，可以比较它们在安全处理上的差异。这种方法也适用于前面提到的协议解析、资源限制和认证授权等功能。</p>
+<h2 id="8-6-加密、信任边界与安全默认假设"><a href="#8-6-加密、信任边界与安全默认假设" class="headerlink" title="8.6 加密、信任边界与安全默认假设"></a>8.6 加密、信任边界与安全默认假设</h2><p>RemoteIpFilter相关漏洞并不是加密算法本身存在问题，而是安全状态在不同层之间传递时出现了不一致。</p>
+<p>同一个HTTP请求，在Servlet层被认为是HTTPS请求，在容器层却被认为是HTTP请求，最终影响了Session Cookie的安全属性。</p>
+<p>Web中间件往往不会独立运行，而是与反向代理、负载均衡器、网关等组件共同组成一套系统。很多安全决策依赖的信息并不是由当前组件直接获取的，而是由其他组件传递过来的。</p>
+<p>审计这类功能时，可以先梳理系统中的信任边界，明确安全信息从哪里产生、在什么条件下可信、经过哪些组件，以及最终被哪些功能使用。</p>
+<p>另外，中间件通常提供大量可选功能和配置项。单独看每个功能可能都没有问题，但组合使用时，却可能破坏另一个功能所依赖的安全假设。因此，非默认配置、兼容模式以及不同功能之间的交互也值得关注。</p>
+<h2 id="8-7-总结"><a href="#8-7-总结" class="headerlink" title="8.7 总结"></a>8.7 总结</h2><p>上述六类根因并不是完全独立的。同一个漏洞可能同时涉及多个类别。比如JSP标签复用导致的XSS，从漏洞表现上看是输出编码问题，但从源码实现来看，其根因是对象生命周期管理错误。URI重写导致的越权访问，虽然表现为访问控制失效，但问题实际出在解码与规范化的顺序上。</p>
+<p>所以这里主要根据漏洞所违反的安全约束进行归类，而不是根据漏洞最终造成的危害进行归类。</p>
+<p>从审计方法上来看，后续对Web中间件的漏洞挖掘可以从两个方向入手：</p>
+<ul>
+<li>纵向审计：选择一个具体功能，按照请求处理流程分析其完整实现，结合六类根因对应的Checklist进行检查。</li>
+<li>横向审计：选择一种漏洞根因，在中间件的不同功能和不同实现中寻找类似的代码模式。</li>
+</ul>
+<p>这两种方法可以结合使用。先通过纵向审计熟悉中间件的功能和源码，再将发现的问题抽象成一种漏洞模式，通过横向审计寻找其他可能存在同类问题的功能。</p>
+<p>纵向审计图示：</p>
+<p><img   src="https://1diot9-github-io.oss-cn-beijing.aliyuncs.com/img/1796225163917-d6caea44-0f1b-4fdb-a44e-2aab4b52e0ac.png"  alt="img"></p>
+<p>此外，分析历史漏洞时也可以关注官方补丁所修复的范围。一个补丁可能只解决了某个具体场景中的问题，而同样的根因可能还存在于其他实现中。前面分析的Multipart系列漏洞就说明，增加一项安全限制之后，仍然需要考虑限制的计算、执行和实际效果。</p>
+<p>最后，根据本文分析的历史漏洞及其根因，整理了一份Web中间件漏洞审计Checklist，并在此基础上适当扩展了一些通用检查项。不过这份Checklist并不确保覆盖所有漏洞成因，后续还需要结合更多中间件的源码和实际审计经验不断完善。</p>
+<p>分析历史漏洞的目的，不只是了解一个漏洞如何触发，更重要的是理解这种问题为什么会出现，以及在审计其他功能时，能否识别出同样的问题。</p>
+<h2 id="8-8-CheckList"><a href="#8-8-CheckList" class="headerlink" title="8.8 CheckList"></a>8.8 CheckList</h2><p>最后附上CheckList，可以直接喂给AI：</p>
+<table>
+<thead>
+<tr>
+<th>检查类型</th>
+<th>检查项（Checklist）</th>
+<th>例子 &#x2F; 审计关注点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>语义解析与规范化不一致</strong></td>
+<td>协议解析是否符合规范？</td>
+<td>对照 RFC 检查合法字符、字段格式、消息边界</td>
+</tr>
+<tr>
+<td>不同解析器对相同输入的处理是否一致？</td>
+<td>Header 与 Trailer、前端代理与后端容器</td>
+<td></td>
+</tr>
+<tr>
+<td>解析异常是否被正确处理，错误状态是否完整传递？</td>
+<td><code>catch</code>、<code>errorState</code>、连接关闭、剩余数据处理</td>
+<td></td>
+</tr>
+<tr>
+<td>解码、规范化、安全检查与实际使用的顺序是否正确？</td>
+<td><code>decode</code>、<code>normalize</code>、<code>validate</code></td>
+<td></td>
+</tr>
+<tr>
+<td>安全检查后是否存在改变数据语义的操作？</td>
+<td>二次解码、URI 重写、路径拼接、重新映射</td>
+<td></td>
+</tr>
+<tr>
+<td>是否考虑底层系统的语义差异？</td>
+<td>大小写、路径分隔符、符号链接、字符编码</td>
+<td></td>
+</tr>
+<tr>
+<td>不同资源标识经过转换后是否可能发生冲突？</td>
+<td><code>path.replace(&#39;/&#39;, &#39;.&#39;)</code> 等有损转换</td>
+<td></td>
+</tr>
+<tr>
+<td>不同功能的资源命名空间是否相互隔离？</td>
+<td>临时文件、Session 持久化文件、缓存文件</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>状态隔离、生命周期与竞态</strong></td>
+<td>不同请求、用户、会话及应用之间的状态是否正确隔离？</td>
+<td>共享变量、静态变量、ThreadLocal</td>
+</tr>
+<tr>
+<td>对象复用前是否完整重置状态？</td>
+<td><code>recycle()</code>、<code>reset()</code>、<code>clear()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>清理过程中发生异常是否会中断后续清理？</td>
+<td><code>catch</code>、<code>finally</code>、未捕获的运行时异常</td>
+<td></td>
+</tr>
+<tr>
+<td>清理失败的对象是否仍会被复用？</td>
+<td>对象池、连接池的归还条件</td>
+<td></td>
+</tr>
+<tr>
+<td>对象生命周期中的状态转换及执行顺序是否正确？</td>
+<td><code>init()</code>、<code>reuse()</code>、<code>release()</code>、<code>destroy()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>安全检查与实际使用之间，资源状态是否可能发生变化？</td>
+<td>TOCTOU、文件检查与文件读写</td>
+<td></td>
+</tr>
+<tr>
+<td>并发控制是否覆盖了完整的临界区？</td>
+<td><code>synchronized</code>、读写锁、锁标识、加锁范围</td>
+<td></td>
+</tr>
+<tr>
+<td>缓存状态与实际资源状态是否保持一致？</td>
+<td>路径缓存、权限缓存、缓存失效机制</td>
+<td></td>
+</tr>
+<tr>
+<td>临时资源的创建、使用和销毁时机是否合理？</td>
+<td>临时文件、<code>deleteOnExit()</code>、请求结束后的清理</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>资源预算、限制与回收失效</strong></td>
+<td>是否对外部输入的各个维度设置了合理限制？</td>
+<td>数据大小、元素数量、嵌套深度、处理时间</td>
+</tr>
+<tr>
+<td>较小的外部输入是否会产生过大的内部资源开销？</td>
+<td>对象创建、数据解压、递归解析、正则匹配</td>
+<td></td>
+</tr>
+<tr>
+<td>是否在资源消耗超限前执行限制检查？</td>
+<td>对象创建、内存分配、集合扩容</td>
+<td></td>
+</tr>
+<tr>
+<td>资源计数与预算计算是否准确？</td>
+<td><code>count++</code>、<code>&gt;</code> 与 <code>&gt;=</code>、整数溢出</td>
+<td></td>
+</tr>
+<tr>
+<td>资源限制中的特殊值及边界值是否被正确处理？</td>
+<td><code>0</code>、<code>-1</code>、无限制标记、剩余预算</td>
+<td></td>
+</tr>
+<tr>
+<td>资源限制是否与实际资源消耗相匹配？</td>
+<td>普通请求参数与 Multipart Part 的资源成本差异</td>
+<td></td>
+</tr>
+<tr>
+<td>是否考虑并发请求产生的累计资源开销？</td>
+<td>单请求限制、单连接限制、全局资源限制</td>
+<td></td>
+</tr>
+<tr>
+<td>异常、超时、连接断开后是否及时释放资源？</td>
+<td>Socket、文件句柄、缓冲区、工作线程</td>
+<td></td>
+</tr>
+<tr>
+<td>长期存活的资源是否具有容量上限和淘汰机制？</td>
+<td>缓存、任务队列、Session、临时文件</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>认证授权与安全策略执行缺陷</strong></td>
+<td>所有受保护资源和操作是否经过必要的认证授权？</td>
+<td>不同访问入口、HTTP 方法、内部调用路径</td>
+</tr>
+<tr>
+<td>认证授权所依赖的身份与权限信息是否正确？</td>
+<td><code>Principal</code>、<code>Role</code>、Session</td>
+<td></td>
+</tr>
+<tr>
+<td>鉴权对象与最终访问的资源是否一致？</td>
+<td>鉴权路径、路由映射路径、实际资源路径</td>
+<td></td>
+</tr>
+<tr>
+<td>安全策略的匹配逻辑是否符合规范？</td>
+<td>精确匹配、前缀匹配、通配符匹配</td>
+<td></td>
+</tr>
+<tr>
+<td>多个安全策略同时匹配时，优先级和合并逻辑是否正确？</td>
+<td>最长路径优先、允许与拒绝规则的合并</td>
+<td></td>
+</tr>
+<tr>
+<td>规则声明或遍历顺序是否会造成非预期的鉴权结果？</td>
+<td>循环中的状态更新、<code>length</code>、<code>longest</code>、提前返回</td>
+<td></td>
+</tr>
+<tr>
+<td>请求重新映射或分发后是否满足相应的安全约束？</td>
+<td><code>forward</code>、<code>include</code>、<code>async</code>、<code>rewrite</code></td>
+<td></td>
+</tr>
+<tr>
+<td>安全策略加载失败、匹配失败或执行异常时是否意外放行？</td>
+<td>空匹配结果、默认返回值、Fail-open</td>
+<td></td>
+</tr>
+<tr>
+<td>身份或权限变更后，旧授权状态是否及时失效？</td>
+<td>认证结果复用、权限缓存、Session</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>输出编码与敏感数据处理缺陷</strong></td>
+<td>外部可控数据进入结构化输出时是否经过安全处理？</td>
+<td>HTML、JSON、XML、HTTP 响应头、日志</td>
+</tr>
+<tr>
+<td>手动拼接结构化数据时是否存在注入风险？</td>
+<td>字符串拼接、<code>StringBuilder.append()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>输出编码是否符合实际使用的上下文？</td>
+<td>HTML 转义、JSON 转义、JavaScript 转义</td>
+<td></td>
+</tr>
+<tr>
+<td>是否存在遗漏安全处理的输出字段？</td>
+<td><code>message</code>、<code>description</code>、<code>exception</code></td>
+<td></td>
+</tr>
+<tr>
+<td>编码后是否存在破坏编码效果的操作？</td>
+<td>二次解码、字符串替换、二次模板渲染</td>
+<td></td>
+</tr>
+<tr>
+<td>同一功能的不同实现是否具有等效的安全措施？</td>
+<td>父类与子类、默认实现与可选实现</td>
+<td></td>
+</tr>
+<tr>
+<td>响应、日志及调试接口是否泄露敏感信息？</td>
+<td>绝对路径、Token、Session ID、内部配置</td>
+<td></td>
+</tr>
+<tr>
+<td>敏感数据保护是否覆盖异常处理路径？</td>
+<td>错误页面、异常堆栈、调试日志</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>加密、信任边界与安全默认假设</strong></td>
+<td>安全决策所依赖的信息来源是否可信？</td>
+<td>客户端 IP、协议、主机名、身份信息</td>
+</tr>
+<tr>
+<td>跨信任边界传递的数据是否经过可信性验证？</td>
+<td><code>X-Forwarded-*</code>、<code>Forwarded</code>、受信代理配置</td>
+<td></td>
+</tr>
+<tr>
+<td>同一安全属性在不同对象和组件中是否保持一致？</td>
+<td><code>secure</code>、<code>scheme</code>、<code>isSecure()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>跨层调用过程中是否完整传递安全上下文？</td>
+<td>请求包装、对象复制、协议转换</td>
+<td></td>
+</tr>
+<tr>
+<td>不同部署架构是否会破坏原有安全假设？</td>
+<td>TLS 卸载、反向代理、负载均衡</td>
+<td></td>
+</tr>
+<tr>
+<td>加密通信及证书验证机制是否正确实现？</td>
+<td>TLS 版本、密码套件、证书链、主机名验证</td>
+<td></td>
+</tr>
+<tr>
+<td>安全相关功能是否采用安全的默认配置？</td>
+<td>Cookie 安全属性、资源写入权限、默认访问权限</td>
+<td></td>
+</tr>
+<tr>
+<td>不同功能和配置项组合后是否会破坏安全约束？</td>
+<td>可选功能、兼容模式、非默认配置</td>
+<td></td>
+</tr>
+<tr>
+<td>安全机制执行失败后是否发生非预期的安全降级？</td>
+<td>证书验证失败、加密协商失败、信任判断异常</td>
+<td></td>
+</tr>
+</tbody></table>
+<h1 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h1><p><a class="link"   target="_blank" rel="noopener" href="https://tomcat.apache.org/security.html" >https://tomcat.apache.org/security.html<i class="fas fa-external-link-alt"></i></a></p>
+
+                    
+                </div>
+
+                
+                        
+<div class="post-copyright-info-container border-box">
+    <div class="copyright-info-content border-box">
+        <div class="copyright-info-top border-box">
+            <div class="copyright-post-title border-box text-ellipsis">
+                Web中间件漏洞根因分析与审计方法——以Tomcat为例
+            </div>
+
+            <div class="copyright-post-link border-box text-ellipsis">
+                2026/12/06/Web中间件漏洞根因分析与审计方法——以Tomcat为例/
+            </div>
+        </div>
+
+        <div class="copyright-info-bottom border-box">
+            <div class="copyright-post-author bottom-item">
+                <div class="type">
+                    作者
+                </div>
+                <div class="content">1diot9</div>
+            </div>
+
+            <div class="post-time bottom-item">
+                <div class="type">
+                    发布于
+                </div>
+                <div class="content">2026-12-06 14:55</div>
+            </div>
+
+
+            <div class="post-license bottom-item">
+                <div class="type">
+                    许可
+                </div>
+                <div class="content tooltip" data-tooltip-content="CC BY-NC-SA 4.0">
+                    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank">
+                        
+                            <i class="fa-brands fa-creative-commons"></i>
+                            <i class="fa-brands fa-creative-commons-by"></i>
+                            <i class="fa-brands fa-creative-commons-nc"></i>
+                            <i class="fa-brands fa-creative-commons-sa"></i>
+                        
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <i class="copyright-bg fa-solid fa-copyright"></i>
+    </div>
+    <div class="copy-copyright-info flex-center tooltip" data-tooltip-content="复制版权信息" data-tooltip-offset-y="-2px">
+        <i class="fa-solid fa-copy"></i>
+    </div>
+</div>
+
+                
+
+                <div class="post-bottom-tags-and-share border-box">
+                    <div>
+                        
+                            <ul class="post-tags-box border-box">
+                                
+                                    <li class="tag-item border-box">
+                                        <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Java%E5%AE%89%E5%85%A8/">Java安全</a>
+                                    </li>
+                                
+                                    <li class="tag-item border-box">
+                                        <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/">代码审计</a>
+                                    </li>
+                                
+                            </ul>
+                        
+                    </div>
+                    <div>
+                        
+                    </div>
+                </div>
+
+                
+
+                
+                    <div class="post-nav border-box">
+                        
+                        
+                            <div class="next-post">
+                                <a class="next"
+                                   rel="next"
+                                   href="/2026/12/06/%E7%99%BD%E7%9B%92%E5%AE%A1%E8%AE%A1Agent%E7%9A%84Reward-Hacking%EF%BC%9A%E4%BB%A5XSS%E4%B8%BA%E4%BE%8B%E5%88%86%E6%9E%90%E8%AF%AF%E6%8A%A5%E4%B8%8E%E9%AA%8C%E8%AF%81%E6%96%B9%E6%B3%95/"
+                                   title="白盒审计Agent的Reward Hacking：以XSS为例分析误报与验证方法"
+                                >
+                                    <span class="title flex-center">
+                                        <span class="post-nav-title-item text-ellipsis">白盒审计Agent的Reward Hacking：以XSS为例分析误报与验证方法</span>
+                                        <span class="post-nav-item">下一篇</span>
+                                    </span>
+                                    <span class="right arrow-icon flex-center">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </span>
+                                </a>
+                            </div>
+                        
+                    </div>
+                
+
+                
+                    
+
+
+
+
+
+
+                
+            </div>
+        </div>
+
+        
+            <div class="pc-post-toc right-toc">
+                <div class="post-toc-wrap border-box">
+    <div class="post-toc border-box">
+        <ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#1-%E7%8E%AF%E5%A2%83%E6%90%AD%E5%BB%BA"><span class="nav-number">2.</span> <span class="nav-text">1 环境搭建</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-1-%E5%87%86%E5%A4%87%E4%BE%9D%E8%B5%96%E4%B8%8E%E6%BA%90%E7%A0%81"><span class="nav-number">2.1.</span> <span class="nav-text">1.1 准备依赖与源码</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-2-%E5%90%AF%E5%8A%A8%E5%92%8C%E9%AA%8C%E8%AF%81"><span class="nav-number">2.2.</span> <span class="nav-text">1.2 启动和验证</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-3-%E6%BA%90%E7%A0%81%E8%B0%83%E8%AF%95"><span class="nav-number">2.3.</span> <span class="nav-text">1.3 源码调试</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#2-%E8%AF%AD%E4%B9%89%E8%A7%A3%E6%9E%90%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E4%B8%8D%E4%B8%80%E8%87%B4"><span class="nav-number">3.</span> <span class="nav-text">2 语义解析与规范化不一致</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#2-1-HTTP-1-1%E8%AF%B7%E6%B1%82%E8%A7%A3%E6%9E%90"><span class="nav-number">3.1.</span> <span class="nav-text">2.1 HTTP&#x2F;1.1请求解析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-1-CVE-2023-45648%EF%BC%9A%E9%9D%9E%E6%B3%95trailer%E8%A7%A3%E6%9E%90"><span class="nav-number">3.1.1.</span> <span class="nav-text">2.1.1 CVE-2023-45648：非法trailer解析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-2-CVE-2023-46589%EF%BC%9A%E8%B6%85%E9%99%90trailer%E5%BC%82%E5%B8%B8%E5%A4%84%E7%90%86%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">3.1.2.</span> <span class="nav-text">2.1.2 CVE-2023-46589：超限trailer异常处理与修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-3-%E5%B0%8F%E7%BB%93"><span class="nav-number">3.1.3.</span> <span class="nav-text">2.1.3 小结</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-2-DefaultServlet%E7%9A%84partial-PUT%E4%B8%8E%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6"><span class="nav-number">3.2.</span> <span class="nav-text">2.2 DefaultServlet的partial PUT与临时文件</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-1-CVE-2025-24813%EF%BC%9A%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E5%91%BD%E5%90%8D%E5%86%B2%E7%AA%81"><span class="nav-number">3.2.1.</span> <span class="nav-text">2.2.1 CVE-2025-24813：临时文件命名冲突</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-3-RewriteValve%E7%9A%84URI%E9%87%8D%E5%86%99"><span class="nav-number">3.3.</span> <span class="nav-text">2.3 RewriteValve的URI重写</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-1-CVE-2025-55752%EF%BC%9A%E8%A7%A3%E7%A0%81%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E9%A1%BA%E5%BA%8F%E9%94%99%E8%AF%AF%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">3.3.1.</span> <span class="nav-text">2.3.1 CVE-2025-55752：解码与规范化顺序错误及修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#3-%E7%8A%B6%E6%80%81%E9%9A%94%E7%A6%BB%E3%80%81%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E4%B8%8E%E7%AB%9E%E6%80%81"><span class="nav-number">4.</span> <span class="nav-text">3 状态隔离、生命周期与竞态</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#3-1-%E8%AF%B7%E6%B1%82%E5%AF%B9%E8%B1%A1%E7%9A%84%E5%A4%8D%E7%94%A8%E4%B8%8E%E6%B8%85%E7%90%86"><span class="nav-number">4.1.</span> <span class="nav-text">3.1 请求对象的复用与清理</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-1-CVE-2023-42795%EF%BC%9A%E5%AF%B9%E8%B1%A1%E6%B8%85%E7%90%86%E4%B8%8D%E5%AE%8C%E6%95%B4%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.1.1.</span> <span class="nav-text">3.1.1 CVE-2023-42795：对象清理不完整与修复</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-2-JSP%E6%A0%87%E7%AD%BE%E5%AE%9E%E4%BE%8B%E7%9A%84%E6%B1%A0%E5%8C%96%E4%B8%8E%E7%8A%B6%E6%80%81%E9%87%8D%E7%BD%AE"><span class="nav-number">4.2.</span> <span class="nav-text">3.2 JSP标签实例的池化与状态重置</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-1-CVE-2024-52318%EF%BC%9AJSP%E6%A0%87%E7%AD%BE%E5%A4%8D%E7%94%A8%E5%AF%BC%E8%87%B4XSS%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.2.1.</span> <span class="nav-text">3.2.1 CVE-2024-52318：JSP标签复用导致XSS及修复</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-3-%E6%96%87%E4%BB%B6%E8%B5%84%E6%BA%90%E8%AE%BF%E9%97%AE%E3%80%81%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6%E4%B8%8E%E8%B7%AF%E5%BE%84%E7%BC%93%E5%AD%98"><span class="nav-number">4.3.</span> <span class="nav-text">3.3 文件资源访问、并发控制与路径缓存</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-1-CVE-2024-50379-CVE-2024-56337%EF%BC%9A%E6%96%87%E4%BB%B6%E6%A3%80%E6%9F%A5%E4%B8%8E%E4%BD%BF%E7%94%A8%E7%AB%9E%E6%80%81%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.3.1.</span> <span class="nav-text">3.3.1 CVE-2024-50379&amp;CVE-2024-56337：文件检查与使用竞态及修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#4-%E8%B5%84%E6%BA%90%E9%A2%84%E7%AE%97%E3%80%81%E9%99%90%E5%88%B6%E4%B8%8E%E5%9B%9E%E6%94%B6%E5%A4%B1%E6%95%88"><span class="nav-number">5.</span> <span class="nav-text">4 资源预算、限制与回收失效</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#4-1-%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%E8%A7%A3%E6%9E%90%E4%B8%8Emultipart%E4%B8%8A%E4%BC%A0"><span class="nav-number">5.1.</span> <span class="nav-text">4.1 请求参数解析与multipart上传</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-1-CVE-2023-24998%EF%BC%9A%E4%B8%8A%E4%BC%A0%E9%83%A8%E4%BB%B6%E6%95%B0%E9%87%8F%E7%BC%BA%E5%B0%91%E9%99%90%E5%88%B6%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">5.1.1.</span> <span class="nav-text">4.1.1 CVE-2023-24998：上传部件数量缺少限制及修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-2-CVE-2023-28709%EF%BC%9A%E6%95%B0%E9%87%8F%E9%99%90%E5%88%B6%E4%BF%AE%E5%A4%8D%E9%81%97%E6%BC%8F%E4%B8%8E%E8%A1%A5%E5%85%85%E4%BF%AE%E5%A4%8D"><span class="nav-number">5.1.2.</span> <span class="nav-text">4.1.2 CVE-2023-28709：数量限制修复遗漏与补充修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-3-CVE-2025-48988%EF%BC%9A%E4%B8%8A%E4%BC%A0%E9%83%A8%E4%BB%B6%E8%B5%84%E6%BA%90%E6%88%90%E6%9C%AC%E4%B8%8E%E9%99%90%E5%88%B6"><span class="nav-number">5.1.3.</span> <span class="nav-text">4.1.3 CVE-2025-48988：上传部件资源成本与限制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-4-%E5%B0%8F%E7%BB%93"><span class="nav-number">5.1.4.</span> <span class="nav-text">4.1.4 小结</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#5-%E8%AE%A4%E8%AF%81%E6%8E%88%E6%9D%83%E4%B8%8E%E5%AE%89%E5%85%A8%E7%AD%96%E7%95%A5%E6%89%A7%E8%A1%8C%E7%BC%BA%E9%99%B7"><span class="nav-number">6.</span> <span class="nav-text">5 认证授权与安全策略执行缺陷</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#5-1-%E5%A3%B0%E6%98%8E%E5%BC%8F%E5%AE%89%E5%85%A8%E7%BA%A6%E6%9D%9F%E7%9A%84%E5%8C%B9%E9%85%8D%E4%B8%8E%E6%89%A7%E8%A1%8C"><span class="nav-number">6.1.</span> <span class="nav-text">5.1 声明式安全约束的匹配与执行</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-1-CVE-2026-65182%EF%BC%9A%E5%AE%89%E5%85%A8%E7%BA%A6%E6%9D%9F%E9%80%89%E6%8B%A9%E9%94%99%E8%AF%AF%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">6.1.1.</span> <span class="nav-text">5.1.1 CVE-2026-65182：安全约束选择错误与修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#6-%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E4%B8%8E%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86%E7%BC%BA%E9%99%B7"><span class="nav-number">7.</span> <span class="nav-text">6 输出编码与敏感数据处理缺陷</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#6-1-JSON%E9%94%99%E8%AF%AF%E6%8A%A5%E5%91%8A"><span class="nav-number">7.1.</span> <span class="nav-text">6.1 JSON错误报告</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-1-CVE-2022-45143%EF%BC%9A%E9%94%99%E8%AF%AF%E5%AD%97%E6%AE%B5%E7%BC%BA%E5%B0%91JSON%E8%BD%AC%E4%B9%89%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">7.1.1.</span> <span class="nav-text">6.1.1 CVE-2022-45143：错误字段缺少JSON转义与修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-2-%E5%B0%8F%E7%BB%93"><span class="nav-number">7.1.2.</span> <span class="nav-text">6.1.2 小结</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#7-%E5%8A%A0%E5%AF%86%E3%80%81%E4%BF%A1%E4%BB%BB%E8%BE%B9%E7%95%8C%E4%B8%8E%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%81%87%E8%AE%BE"><span class="nav-number">8.</span> <span class="nav-text">7 加密、信任边界与安全默认假设</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#7-1-%E5%8F%97%E4%BF%A1%E4%BB%A3%E7%90%86%E4%BF%A1%E6%81%AF%E3%80%81RemoteIpFilter-%E4%B8%8E%E4%BC%9A%E8%AF%9D-Cookie"><span class="nav-number">8.1.</span> <span class="nav-text">7.1 受信代理信息、RemoteIpFilter 与会话 Cookie</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-1-CVE-2023-28708%EF%BC%9A%E4%BB%A3%E7%90%86%E5%AE%89%E5%85%A8%E7%8A%B6%E6%80%81%E6%9C%AA%E6%AD%A3%E7%A1%AE%E4%BC%A0%E9%80%92%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">8.1.1.</span> <span class="nav-text">7.1.1 CVE-2023-28708：代理安全状态未正确传递与修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#8-%E5%85%AD%E7%B1%BB%E6%A0%B9%E5%9B%A0%E7%9A%84%E6%80%BB%E7%BB%93%E5%BD%92%E7%BA%B3"><span class="nav-number">9.</span> <span class="nav-text">8 六类根因的总结归纳</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#8-1-%E8%AF%AD%E4%B9%89%E8%A7%A3%E6%9E%90%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E4%B8%8D%E4%B8%80%E8%87%B4"><span class="nav-number">9.1.</span> <span class="nav-text">8.1 语义解析与规范化不一致</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-2-%E7%8A%B6%E6%80%81%E9%9A%94%E7%A6%BB%E3%80%81%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E4%B8%8E%E7%AB%9E%E6%80%81"><span class="nav-number">9.2.</span> <span class="nav-text">8.2 状态隔离、生命周期与竞态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-3-%E8%B5%84%E6%BA%90%E9%A2%84%E7%AE%97%E3%80%81%E9%99%90%E5%88%B6%E4%B8%8E%E5%9B%9E%E6%94%B6%E5%A4%B1%E6%95%88"><span class="nav-number">9.3.</span> <span class="nav-text">8.3 资源预算、限制与回收失效</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-4-%E8%AE%A4%E8%AF%81%E6%8E%88%E6%9D%83%E4%B8%8E%E5%AE%89%E5%85%A8%E7%AD%96%E7%95%A5%E6%89%A7%E8%A1%8C%E7%BC%BA%E9%99%B7"><span class="nav-number">9.4.</span> <span class="nav-text">8.4 认证授权与安全策略执行缺陷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-5-%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E4%B8%8E%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86%E7%BC%BA%E9%99%B7"><span class="nav-number">9.5.</span> <span class="nav-text">8.5 输出编码与敏感数据处理缺陷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-6-%E5%8A%A0%E5%AF%86%E3%80%81%E4%BF%A1%E4%BB%BB%E8%BE%B9%E7%95%8C%E4%B8%8E%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%81%87%E8%AE%BE"><span class="nav-number">9.6.</span> <span class="nav-text">8.6 加密、信任边界与安全默认假设</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-7-%E6%80%BB%E7%BB%93"><span class="nav-number">9.7.</span> <span class="nav-text">8.7 总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-8-CheckList"><span class="nav-number">9.8.</span> <span class="nav-text">8.8 CheckList</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%8F%82%E8%80%83"><span class="nav-number">10.</span> <span class="nav-text">参考</span></a></li></ol>
+    </div>
+</div>
+
+            </div>
+        
+    </div>
+</div>
+
+
+                
+            </div>
+        </div>
+
+        <div class="page-main-content-bottom border-box">
+            
+<footer class="footer border-box">
+    <div class="copyright-info info-item">
+    &copy;&nbsp;<span>2025</span>&nbsp;-&nbsp;2026
+    
+            &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">1diot9</a>
+        
+    </div>
+
+    <div class="theme-info info-item">
+        由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+    </div>
+
+    
+        
+        <div class="deploy-info info-item">
+            
+            本站由 <span class="tooltip" data-tooltip-content="GitHub Pages"><img src="/images/brands/github.png"></span> 提供部署服务
+            
+        </div>
+    
+
+    
+        <div class="count-info info-item">
+            
+                <span class="count-item border-box word">
+                    <span class="item-type border-box">总字数</span>
+                    <span class="item-value border-box word">232.7k</span>
+                </span>
+            
+
+            
+                <span class="count-item border-box uv">
+                    <span class="item-type border-box">访客数</span>
+                    <span class="item-value border-box uv" id="busuanzi_value_site_uv"></span>
+                </span>
+            
+
+            
+                <span class="count-item border-box pv">
+                    <span class="item-type border-box">访问量</span>
+                    <span class="item-value border-box pv" id="busuanzi_value_site_pv"></span>
+                </span>
+            
+        </div>
+    
+
+    
+</footer>
+
+        </div>
+    </div>
+
+    <!-- post tools -->
+    
+        <div class="post-tools right-toc">
+            <div class="post-tools-container border-box">
+    <ul class="post-tools-list border-box">
+        <!-- PC encrypt again -->
+        
+
+        <!-- PC TOC show toggle -->
+        
+            <li class="tools-item flex-center toggle-show-toc">
+                <i class="fas fa-list"></i>
+            </li>
+        
+
+        <!-- PC go comment -->
+        
+
+        <!-- PC full screen -->
+        <li class="tools-item flex-center full-screen">
+            <i class="fa-solid fa-expand"></i>
+        </li>
+    </ul>
+</div>
+
+        </div>
+    
+
+    <!-- side tools -->
+    <div class="side-tools">
+        <div class="side-tools-container border-box ">
+    <ul class="side-tools-list side-tools-show-handle border-box">
+        <li class="tools-item tool-font-adjust-plus flex-center">
+            <i class="fas fa-search-plus"></i>
+        </li>
+
+        <li class="tools-item tool-font-adjust-minus flex-center">
+            <i class="fas fa-search-minus"></i>
+        </li>
+
+        <!-- toggle mode -->
+        
+            <li class="tools-item tool-toggle-theme-mode flex-center">
+                <i class="fas fa-moon"></i>
+            </li>
+        
+
+        <!-- rss -->
+        
+
+        <!-- to bottom -->
+        <li class="tools-item tool-scroll-to-bottom flex-center">
+            <i class="fas fa-arrow-down"></i>
+        </li>
+    </ul>
+
+    <ul class="exposed-tools-list border-box">
+        
+            <li class="tools-item toggle-show-toc-tablet flex-center">
+                <i class="fas fa-list"></i>
+            </li>
+        
+
+        
+
+        <li class="tools-item tool-toggle-show flex-center">
+            <i class="fas fa-cog fa-spin"></i>
+        </li>
+
+        <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+            <i class="arrow fas fa-arrow-up"></i>
+            <span class="percent"></span>
+        </li>
+    </ul>
+</div>
+
+    </div>
+
+    <!-- image mask -->
+    <div class="zoom-in-image-mask">
+    <img class="zoom-in-image">
+</div>
+
+
+    <!-- local search -->
+    
+        <div class="search-pop-overlay">
+    <div class="popup search-popup">
+        <div class="search-header">
+          <span class="search-input-field-pre">
+            <i class="fas fa-keyboard"></i>
+          </span>
+            <div class="search-input-container">
+                <input autocomplete="off"
+                       autocorrect="off"
+                       autocapitalize="off"
+                       placeholder="搜索..."
+                       spellcheck="false"
+                       type="search"
+                       class="search-input"
+                >
+            </div>
+            <span class="close-popup-btn">
+                <i class="fas fa-times"></i>
+            </span>
+        </div>
+        <div id="search-result">
+            <div id="no-result">
+                <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+    
+
+    <!-- tablet toc -->
+    
+        <div class="tablet-post-toc-mask">
+            <div class="tablet-post-toc">
+                <div class="post-toc-wrap border-box">
+    <div class="post-toc border-box">
+        <ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%89%8D%E8%A8%80"><span class="nav-number">1.</span> <span class="nav-text">前言</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#1-%E7%8E%AF%E5%A2%83%E6%90%AD%E5%BB%BA"><span class="nav-number">2.</span> <span class="nav-text">1 环境搭建</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-1-%E5%87%86%E5%A4%87%E4%BE%9D%E8%B5%96%E4%B8%8E%E6%BA%90%E7%A0%81"><span class="nav-number">2.1.</span> <span class="nav-text">1.1 准备依赖与源码</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-2-%E5%90%AF%E5%8A%A8%E5%92%8C%E9%AA%8C%E8%AF%81"><span class="nav-number">2.2.</span> <span class="nav-text">1.2 启动和验证</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-3-%E6%BA%90%E7%A0%81%E8%B0%83%E8%AF%95"><span class="nav-number">2.3.</span> <span class="nav-text">1.3 源码调试</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#2-%E8%AF%AD%E4%B9%89%E8%A7%A3%E6%9E%90%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E4%B8%8D%E4%B8%80%E8%87%B4"><span class="nav-number">3.</span> <span class="nav-text">2 语义解析与规范化不一致</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#2-1-HTTP-1-1%E8%AF%B7%E6%B1%82%E8%A7%A3%E6%9E%90"><span class="nav-number">3.1.</span> <span class="nav-text">2.1 HTTP&#x2F;1.1请求解析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-1-CVE-2023-45648%EF%BC%9A%E9%9D%9E%E6%B3%95trailer%E8%A7%A3%E6%9E%90"><span class="nav-number">3.1.1.</span> <span class="nav-text">2.1.1 CVE-2023-45648：非法trailer解析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-2-CVE-2023-46589%EF%BC%9A%E8%B6%85%E9%99%90trailer%E5%BC%82%E5%B8%B8%E5%A4%84%E7%90%86%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">3.1.2.</span> <span class="nav-text">2.1.2 CVE-2023-46589：超限trailer异常处理与修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-3-%E5%B0%8F%E7%BB%93"><span class="nav-number">3.1.3.</span> <span class="nav-text">2.1.3 小结</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-2-DefaultServlet%E7%9A%84partial-PUT%E4%B8%8E%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6"><span class="nav-number">3.2.</span> <span class="nav-text">2.2 DefaultServlet的partial PUT与临时文件</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-1-CVE-2025-24813%EF%BC%9A%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E5%91%BD%E5%90%8D%E5%86%B2%E7%AA%81"><span class="nav-number">3.2.1.</span> <span class="nav-text">2.2.1 CVE-2025-24813：临时文件命名冲突</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-3-RewriteValve%E7%9A%84URI%E9%87%8D%E5%86%99"><span class="nav-number">3.3.</span> <span class="nav-text">2.3 RewriteValve的URI重写</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-1-CVE-2025-55752%EF%BC%9A%E8%A7%A3%E7%A0%81%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E9%A1%BA%E5%BA%8F%E9%94%99%E8%AF%AF%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">3.3.1.</span> <span class="nav-text">2.3.1 CVE-2025-55752：解码与规范化顺序错误及修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#3-%E7%8A%B6%E6%80%81%E9%9A%94%E7%A6%BB%E3%80%81%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E4%B8%8E%E7%AB%9E%E6%80%81"><span class="nav-number">4.</span> <span class="nav-text">3 状态隔离、生命周期与竞态</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#3-1-%E8%AF%B7%E6%B1%82%E5%AF%B9%E8%B1%A1%E7%9A%84%E5%A4%8D%E7%94%A8%E4%B8%8E%E6%B8%85%E7%90%86"><span class="nav-number">4.1.</span> <span class="nav-text">3.1 请求对象的复用与清理</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-1-CVE-2023-42795%EF%BC%9A%E5%AF%B9%E8%B1%A1%E6%B8%85%E7%90%86%E4%B8%8D%E5%AE%8C%E6%95%B4%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.1.1.</span> <span class="nav-text">3.1.1 CVE-2023-42795：对象清理不完整与修复</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-2-JSP%E6%A0%87%E7%AD%BE%E5%AE%9E%E4%BE%8B%E7%9A%84%E6%B1%A0%E5%8C%96%E4%B8%8E%E7%8A%B6%E6%80%81%E9%87%8D%E7%BD%AE"><span class="nav-number">4.2.</span> <span class="nav-text">3.2 JSP标签实例的池化与状态重置</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-1-CVE-2024-52318%EF%BC%9AJSP%E6%A0%87%E7%AD%BE%E5%A4%8D%E7%94%A8%E5%AF%BC%E8%87%B4XSS%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.2.1.</span> <span class="nav-text">3.2.1 CVE-2024-52318：JSP标签复用导致XSS及修复</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-3-%E6%96%87%E4%BB%B6%E8%B5%84%E6%BA%90%E8%AE%BF%E9%97%AE%E3%80%81%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6%E4%B8%8E%E8%B7%AF%E5%BE%84%E7%BC%93%E5%AD%98"><span class="nav-number">4.3.</span> <span class="nav-text">3.3 文件资源访问、并发控制与路径缓存</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-1-CVE-2024-50379-CVE-2024-56337%EF%BC%9A%E6%96%87%E4%BB%B6%E6%A3%80%E6%9F%A5%E4%B8%8E%E4%BD%BF%E7%94%A8%E7%AB%9E%E6%80%81%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">4.3.1.</span> <span class="nav-text">3.3.1 CVE-2024-50379&amp;CVE-2024-56337：文件检查与使用竞态及修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#4-%E8%B5%84%E6%BA%90%E9%A2%84%E7%AE%97%E3%80%81%E9%99%90%E5%88%B6%E4%B8%8E%E5%9B%9E%E6%94%B6%E5%A4%B1%E6%95%88"><span class="nav-number">5.</span> <span class="nav-text">4 资源预算、限制与回收失效</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#4-1-%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%E8%A7%A3%E6%9E%90%E4%B8%8Emultipart%E4%B8%8A%E4%BC%A0"><span class="nav-number">5.1.</span> <span class="nav-text">4.1 请求参数解析与multipart上传</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-1-CVE-2023-24998%EF%BC%9A%E4%B8%8A%E4%BC%A0%E9%83%A8%E4%BB%B6%E6%95%B0%E9%87%8F%E7%BC%BA%E5%B0%91%E9%99%90%E5%88%B6%E5%8F%8A%E4%BF%AE%E5%A4%8D"><span class="nav-number">5.1.1.</span> <span class="nav-text">4.1.1 CVE-2023-24998：上传部件数量缺少限制及修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-2-CVE-2023-28709%EF%BC%9A%E6%95%B0%E9%87%8F%E9%99%90%E5%88%B6%E4%BF%AE%E5%A4%8D%E9%81%97%E6%BC%8F%E4%B8%8E%E8%A1%A5%E5%85%85%E4%BF%AE%E5%A4%8D"><span class="nav-number">5.1.2.</span> <span class="nav-text">4.1.2 CVE-2023-28709：数量限制修复遗漏与补充修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-3-CVE-2025-48988%EF%BC%9A%E4%B8%8A%E4%BC%A0%E9%83%A8%E4%BB%B6%E8%B5%84%E6%BA%90%E6%88%90%E6%9C%AC%E4%B8%8E%E9%99%90%E5%88%B6"><span class="nav-number">5.1.3.</span> <span class="nav-text">4.1.3 CVE-2025-48988：上传部件资源成本与限制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-4-%E5%B0%8F%E7%BB%93"><span class="nav-number">5.1.4.</span> <span class="nav-text">4.1.4 小结</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#5-%E8%AE%A4%E8%AF%81%E6%8E%88%E6%9D%83%E4%B8%8E%E5%AE%89%E5%85%A8%E7%AD%96%E7%95%A5%E6%89%A7%E8%A1%8C%E7%BC%BA%E9%99%B7"><span class="nav-number">6.</span> <span class="nav-text">5 认证授权与安全策略执行缺陷</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#5-1-%E5%A3%B0%E6%98%8E%E5%BC%8F%E5%AE%89%E5%85%A8%E7%BA%A6%E6%9D%9F%E7%9A%84%E5%8C%B9%E9%85%8D%E4%B8%8E%E6%89%A7%E8%A1%8C"><span class="nav-number">6.1.</span> <span class="nav-text">5.1 声明式安全约束的匹配与执行</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-1-CVE-2026-65182%EF%BC%9A%E5%AE%89%E5%85%A8%E7%BA%A6%E6%9D%9F%E9%80%89%E6%8B%A9%E9%94%99%E8%AF%AF%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">6.1.1.</span> <span class="nav-text">5.1.1 CVE-2026-65182：安全约束选择错误与修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#6-%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E4%B8%8E%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86%E7%BC%BA%E9%99%B7"><span class="nav-number">7.</span> <span class="nav-text">6 输出编码与敏感数据处理缺陷</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#6-1-JSON%E9%94%99%E8%AF%AF%E6%8A%A5%E5%91%8A"><span class="nav-number">7.1.</span> <span class="nav-text">6.1 JSON错误报告</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-1-CVE-2022-45143%EF%BC%9A%E9%94%99%E8%AF%AF%E5%AD%97%E6%AE%B5%E7%BC%BA%E5%B0%91JSON%E8%BD%AC%E4%B9%89%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">7.1.1.</span> <span class="nav-text">6.1.1 CVE-2022-45143：错误字段缺少JSON转义与修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-2-%E5%B0%8F%E7%BB%93"><span class="nav-number">7.1.2.</span> <span class="nav-text">6.1.2 小结</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#7-%E5%8A%A0%E5%AF%86%E3%80%81%E4%BF%A1%E4%BB%BB%E8%BE%B9%E7%95%8C%E4%B8%8E%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%81%87%E8%AE%BE"><span class="nav-number">8.</span> <span class="nav-text">7 加密、信任边界与安全默认假设</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#7-1-%E5%8F%97%E4%BF%A1%E4%BB%A3%E7%90%86%E4%BF%A1%E6%81%AF%E3%80%81RemoteIpFilter-%E4%B8%8E%E4%BC%9A%E8%AF%9D-Cookie"><span class="nav-number">8.1.</span> <span class="nav-text">7.1 受信代理信息、RemoteIpFilter 与会话 Cookie</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-1-CVE-2023-28708%EF%BC%9A%E4%BB%A3%E7%90%86%E5%AE%89%E5%85%A8%E7%8A%B6%E6%80%81%E6%9C%AA%E6%AD%A3%E7%A1%AE%E4%BC%A0%E9%80%92%E4%B8%8E%E4%BF%AE%E5%A4%8D"><span class="nav-number">8.1.1.</span> <span class="nav-text">7.1.1 CVE-2023-28708：代理安全状态未正确传递与修复</span></a></li></ol></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#8-%E5%85%AD%E7%B1%BB%E6%A0%B9%E5%9B%A0%E7%9A%84%E6%80%BB%E7%BB%93%E5%BD%92%E7%BA%B3"><span class="nav-number">9.</span> <span class="nav-text">8 六类根因的总结归纳</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#8-1-%E8%AF%AD%E4%B9%89%E8%A7%A3%E6%9E%90%E4%B8%8E%E8%A7%84%E8%8C%83%E5%8C%96%E4%B8%8D%E4%B8%80%E8%87%B4"><span class="nav-number">9.1.</span> <span class="nav-text">8.1 语义解析与规范化不一致</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-2-%E7%8A%B6%E6%80%81%E9%9A%94%E7%A6%BB%E3%80%81%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E4%B8%8E%E7%AB%9E%E6%80%81"><span class="nav-number">9.2.</span> <span class="nav-text">8.2 状态隔离、生命周期与竞态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-3-%E8%B5%84%E6%BA%90%E9%A2%84%E7%AE%97%E3%80%81%E9%99%90%E5%88%B6%E4%B8%8E%E5%9B%9E%E6%94%B6%E5%A4%B1%E6%95%88"><span class="nav-number">9.3.</span> <span class="nav-text">8.3 资源预算、限制与回收失效</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-4-%E8%AE%A4%E8%AF%81%E6%8E%88%E6%9D%83%E4%B8%8E%E5%AE%89%E5%85%A8%E7%AD%96%E7%95%A5%E6%89%A7%E8%A1%8C%E7%BC%BA%E9%99%B7"><span class="nav-number">9.4.</span> <span class="nav-text">8.4 认证授权与安全策略执行缺陷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-5-%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E4%B8%8E%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86%E7%BC%BA%E9%99%B7"><span class="nav-number">9.5.</span> <span class="nav-text">8.5 输出编码与敏感数据处理缺陷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-6-%E5%8A%A0%E5%AF%86%E3%80%81%E4%BF%A1%E4%BB%BB%E8%BE%B9%E7%95%8C%E4%B8%8E%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%81%87%E8%AE%BE"><span class="nav-number">9.6.</span> <span class="nav-text">8.6 加密、信任边界与安全默认假设</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-7-%E6%80%BB%E7%BB%93"><span class="nav-number">9.7.</span> <span class="nav-text">8.7 总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-8-CheckList"><span class="nav-number">9.8.</span> <span class="nav-text">8.8 CheckList</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#%E5%8F%82%E8%80%83"><span class="nav-number">10.</span> <span class="nav-text">参考</span></a></li></ol>
+    </div>
+</div>
+
+            </div>
+        </div>
+    
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+    
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="pjax">
+    <!-- home page -->
+    
+
+    <!-- post page -->
+    
+        <!-- post-helper -->
+        
+<script src="/js/post/post-helper.js"></script>
+
+
+        <!-- toc -->
+        
+            
+<script src="/js/post/toc.js"></script>
+
+        
+
+        <!-- copyright-info -->
+        
+            
+<script src="/js/post/copyright-info.js"></script>
+
+        
+
+        <!-- share -->
+        
+    
+
+    <!-- categories page -->
+    
+
+    <!-- links page -->
+    
+
+    <!-- photos page -->
+    
+
+    <!-- tools page -->
+    
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+    
+<script src="/js/libs/pjax.min.js"></script>
+
+<script>
+    window.addEventListener('DOMContentLoaded', () => {
+        window.pjax = new Pjax({
+            selectors: [
+                'head title',
+                '.page-container',
+                '.pjax'
+            ],
+            history: true,
+            debug: false,
+            cacheBust: false,
+            timeout: 0,
+            analytics: false,
+            currentUrlFullReload: false,
+            scrollRestoration: false,
+        });
+
+        document.addEventListener('pjax:send', () => {
+            KEEP.utils.pjaxProgressBarStart()
+        });
+
+        document.addEventListener('pjax:complete', () => {
+            KEEP.utils.pjaxProgressBarEnd()
+            window.pjax.executeScripts(document.querySelectorAll('script[data-pjax], .pjax script'))
+            KEEP.initExecute()
+        });
+    });
+</script>
+
+
+
+
+</body>
+</html>
